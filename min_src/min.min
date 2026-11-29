@@ -1,16 +1,21 @@
 util io
 util nimNot
-use tokens
-use nim_gen
+util string
+use readFile
 use lexer
-use animate
-use codegen
+util nimQuit
+util rsPath
+util nimEcho
 
 cmd = arg(1)
 
 if strEq(cmd, "t"):
     path = arg(2)
+
     if strEq(path, ""):
         quit "Usage: min t <path>"
     if not(isFile(path)):
         quit "Must select a file"
+
+    content = nimReadFile(path)
+    status = lex(content)

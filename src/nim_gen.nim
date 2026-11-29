@@ -62,7 +62,7 @@ proc expect_value(tp: var Transpiler, tokens: var seq[Token]) =
     tokens.delete(0)
   elif cur.kind == "IDENT":
     if tokens[1].kind == "LEFT_PAREN":
-      tp.content.add(processes[cur.value])
+      tp.content.add(processes.getOrDefault(cur.value, cur.value))
     else:
       tp.content.add(cur.value)
     tokens.delete(0)
@@ -163,7 +163,7 @@ prc nimBasename(p: cstring): cstring {.importc.}
 proc nimStem(p: cstring): cstring {.importc.}
 proc mimExt(p: cstring): cstring {.importc.}
 """)
-      elif cur.value == "rustPath":
+      elif cur.value == "rsPath":
         tp.content.add("""
 proc rsIsFile(path: cstring): bool {.importc.}
 proc rsIsDir(path: cstring): bool {.importc.}
