@@ -31,3 +31,7 @@ if strEq(operator, "x"):
     say i32ToStr(mult(l_operand, r_operand))
 
 ```
+
+Resources:
+https://github.com/rust-lang/rust/blob/main/compiler/rustc_lexer/src/lib.rs
+https://github.com/nim-lang/Nim/blob/devel/compiler/lexer.nim
