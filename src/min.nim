@@ -9,32 +9,10 @@ import os
 import animate
 import codegen
 
-var p = initOptParser()
-
-var command = ""
-var path = ""
-
-while true:
-  p.next()
-
-  case p.kind
-  of cmdEnd:
-    break
-
-  of cmdShortOption, cmdLongOption:
-    discard
-
-  of cmdArgument:
-    if command == "":
-      command = p.key
-    elif command == "t" and path == "":
-      path = p.key
-    else:
-      quit("Unexpected argument: " & p.key, 1)
-
-if command == "t":
+# Returns the new nim path
+proc transpile(path: string): string =
   if path == "":
-    quit("Usage: min t <path>", 1)
+    quit("Usage: min <command t or c> <path>", 1)
 
   if not fileExists(path):
     quit "File not found!"
@@ -59,6 +37,42 @@ if command == "t":
   let full_path = parent / basename
   animate(true, 500)
   writeFile(full_path, content)
+  full_path
 
+var p = initOptParser()
+
+var command = ""
+var path = ""
+
+while true:
+  p.next()
+
+  case p.kind
+  of cmdEnd:
+    break
+
+  of cmdShortOption, cmdLongOption:
+    discard
+
+  of cmdArgument:
+    if command == "":
+      command = p.key
+    elif command == "t" or command == "c" and path == "":
+      path = p.key
+    else:
+      quit("Unexpected argument: " & p.key, 1)
+
+if command == "t":
+  let nim_path = transpile(path)
+  echo nim_path
+elif command == "c":
+  let nim_path = transpile(path)
+  echo nim_path
+  if not fileExists(nim_path):
+    quit "File not found!"
+  let (output, exitCode) = execCmdEx(&"nim c {nim_path}")
+  echo "Exit code: ", exitCode
+  echo "Output:\n", output
+  removeFile(nim_path)
 else:
   quit("Unknown command: " & command, 1)
