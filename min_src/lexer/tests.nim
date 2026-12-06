@@ -1,28 +1,36 @@
 import lexer
 
+proc printTokens(name: string, toks: seq[Tok]) =
+  for tok in toks:
+    echo name & ": " & tok.literal & " | " & $tok.ty
+
 var test = """
 49
 2120
 401"""
 
 var toks: seq[Tok] = splitByLines(test)
-
-for tok in toks:
-  echo "Test 1: " & tok.literal
+printTokens("Test 1", toks)
 
 test = """
 mut x = 4"""
 
 toks = splitByLines(test)
 splitBySpacing(toks)
-
-for tok in toks:
-  echo "Test 2: " & tok.literal
+printTokens("Test 2", toks)
 
 test = """
 mut string = "Wow !""""
 
 toks = lex(test)
+printTokens("Test 3", toks)
 
-for tok in toks:
-  echo "Test 3: " & tok.literal
+test = """
+mut string = "Wow !"
+# comment
+secondThing = 5
+
+"""
+
+toks = lex(test)
+printTokens("Test 4", toks)

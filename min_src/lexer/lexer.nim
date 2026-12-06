@@ -36,31 +36,56 @@ proc handleDelimiter*(c: char, backslashBefore: var bool, compositeStatus: var T
   else:
     compositeStatus = state
 
-proc processChar*(c: char, backslashBefore: var bool, compositeStatus: var TokTy, lexeme: var string, newTokSeq: var seq[Tok], lineNum: int, charPos: int) =
+proc processChar*(c: char, backslashBefore: var bool, compositeStatus: var TokTy, lexeme: var string, newTokSeq: var seq[Tok], lineNum: int, charPos: int, inComment: var bool) =
   case c
   of '"', '\'', '`':
+    if inComment:
+      return
     handleDelimiter(c, backslashBefore, compositeStatus, lexeme, newTokSeq, lineNum, charPos)
   of '\\':
+    if inComment:
+      return
     backslashBefore = true
   of ' ', '\n':
+    if inComment:
+      return
+    if compositeStatus in {tokString, tokPath, tokRegex}:
+      lexeme &= c
+    else:
       newTokSeq.add(Tok(literal: lexeme, col: charPos, ln: lineNum, ty: TokTy.tokIdent))
       lexeme = ""
+      inComment = false
+  of '#':
+    if compositeStatus in {tokString, tokPath, tokRegex}:
+      lexeme &= c
+    else:
+      inComment = true
   else:
+    if inComment:
+      return
     lexeme.add(c)
     backslashBefore = false
 
 proc splitBySpacing*(tokSeq: var seq[Tok]) =
   var newTokSeq: seq[Tok] = @[]
+  var tokPos = 0
+  var charPos = 0
+  var lexeme = ""
 
   for tok in tokSeq:
     var compositeStatus = TokTy.tokNone
     var backslashBefore = false
-    var lexeme = ""
-    var charPos = 0
+    var inComment = false
 
     for c in tok.literal:
-      processChar(c, backslashBefore, compositeStatus, lexeme, newTokSeq, tok.ln, charPos)
+      processChar(c, backslashBefore, compositeStatus, lexeme, newTokSeq, tok.ln, charPos, inComment)
       inc charPos
+
+    if tokPos == len(tokSeq)-1:
+      if lexeme != "":
+        newTokSeq.add(Tok(literal: lexeme, col: charPos, ln: tok.ln, ty: TokTy.tokIdent))
+
+    inc tokPos
 
   tokSeq = newTokSeq
 
