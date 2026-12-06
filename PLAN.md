@@ -58,12 +58,12 @@ echo greeting
 | Logical AND |&|
 | Logical OR |\||
 | Logical NOT |!|
-| Bitwise AND |&|
-| Bitwise OR |\||
-| Bitwise XOR |\|\||
-| Bitwise NOT |!|
-| Left Shift |<<|
-| Right Shift |>>|
+| Bitwise AND |and|
+| Bitwise OR |or|
+| Bitwise XOR |xor|
+| Bitwise NOT |not|
+| Left Shift |shl|
+| Right Shift |shr|
 | Assignment |=|
 | Addition Assignment |+=|
 | Subtraction Assignment |-=|
@@ -78,7 +78,7 @@ echo greeting
 | Index |\[#\]|
 | Index Assignment |\[#\] =|
 | Dereference |@|
-| Address Of |&|
+| Address Of |<-|
 
 Path -> '~/path'
 String -> "string"

@@ -2,7 +2,45 @@ import std/[strutils, re]
 
 type
   TokTy* = enum
-    tokNone, tokString, tokPath, tokRegex, tokIdent
+    # Type
+    tokNone, tokString, tokPath, tokRegex, tokIdent, tokInt, tokFlo,
+
+    # Arithmetic
+    tokAdd, tokSub, tokMul, tokDiv, tokMod, tokPow,
+
+    # Comparison
+    tokAssign, tokEq, tokNeq,
+    tokGt, tokGte, tokLt, tokLte,
+
+    # Logical
+    tokAnd, tokOr, tokNot,
+
+    # Bitwise
+    tokBitAnd, tokBitOr, tokBitXor, tokBitNot,
+    tokShl, tokShr,
+
+    # Compound assignment
+    tokAddAssign, tokSubAssign,
+    tokMulAssign, tokDivAssign, tokModAssign,
+
+    # Increment / Decrement
+    tokInc, tokDec,
+
+    # Stack operations
+    tokPush, tokPop,
+
+    # Pointers
+    tokDeref, tokAddressOf
+
+    # Statements
+    tokIf, tokElif, tokElse, tokCase, tokOf,
+    tokFor, tokWhile, tokReturn, tokBreak, tokContinue,
+
+    # Keywords
+    tokMut, tokFlex, tokMutFlex
+
+    # Parenthesis
+    tokLParen, tokRParen
 
   Tok* = object
     literal*: string
@@ -100,18 +138,93 @@ proc isFloat*(s: string): bool =
   result = parts.len == 2 and isInt(parts[0]) and isIntAcceptLeadingZeros(parts[1])
 
 proc labelNums*(tokSeq: var seq[Tok]) =
-  var newTokSeq: seq[Tok] = @[]
-
-  for tok in tokSeq:
+  for tok in tokSeq.mitems:
     if isInt(tok.literal):
-      echo "Found integer"
+      tok.ty = TokTy.tokInt
     if isFloat(tok.literal):
-      echo "Found float"
+      tok.ty = TokTy.tokFlo
 
-  tokSeq = newTokSeq
+proc labelOps*(tokSeq: var seq[Tok]) =
+  for tok in tokSeq.mitems:
+    case tok.literal
+    # Arithmetic
+    of "+": tok.ty = tokAdd
+    of "-": tok.ty = tokSub
+    of "*": tok.ty = tokMul
+    of "/": tok.ty = tokDiv
+    of "%": tok.ty = tokMod
+    of "^": tok.ty = tokPow
+    # Comparison
+    of "=": tok.ty = tokAssign
+    of "==": tok.ty = tokEq
+    of "!=": tok.ty = tokNeq
+    of ">": tok.ty = tokGt
+    of ">=": tok.ty = tokGte
+    of "<": tok.ty = tokLt
+    of "<=": tok.ty = tokLte
+    # Logical
+    of "&": tok.ty = tokAnd
+    of "|": tok.ty = tokOr
+    of "!": tok.ty = tokNot
+    # Bitwise
+    of "and": tok.ty = tokBitAnd
+    of "or": tok.ty = tokBitOr
+    of "xor": tok.ty = tokBitXor
+    of "not": tok.ty = tokBitNot
+    # Shifts
+    of "shl": tok.ty = tokShl
+    of "shr": tok.ty = tokShr
+    # Compound assignment
+    of "+=": tok.ty = tokAddAssign
+    of "-=": tok.ty = tokSubAssign
+    of "*=": tok.ty = tokMulAssign
+    of "/=": tok.ty = tokDivAssign
+    of "%=": tok.ty = tokModAssign
+    # Increment / Decrement
+    of "++": tok.ty = tokInc
+    of "--": tok.ty = tokDec
+    # Stack operations
+    of "<<": tok.ty = tokPush
+    of ">>": tok.ty = tokPop
+    # Pointers
+    of "@": tok.ty = tokDeref
+    of "<-": tok.ty = tokAddressOf
+    else:
+      discard
+
+proc labelStatements*(tokSeq: var seq[Tok]) =
+  for tok in tokSeq.mitems:
+    case tok.literal
+    of "if": tok.ty = tokIf
+    of "elif": tok.ty = tokElif
+    of "else": tok.ty = tokElse
+    of "case": tok.ty = tokCase
+    of "of": tok.ty = tokOf
+    of "for": tok.ty = tokFor
+    of "while": tok.ty = tokWhile
+    of "return": tok.ty = tokReturn
+    of "break": tok.ty = tokBreak
+    of "continue": tok.ty = tokContinue
+    else: discard
+
+proc labelKeywords*(tokSeq: var seq[Tok]) =
+  for tok in tokSeq.mitems:
+    case tok.literal
+    of "mut": tok.ty = tokMut
+    of "flex": tok.ty = tokFlex
+    of "mutflex": tok.ty = tokMutFlex
+    else: discard
 
 proc lex*(content: cstring): seq[Tok] =
   var tokSeq = splitByLines($content)
   splitBySpacing(tokSeq)
-
+  labelNums(tokSeq)
+  labelOps(tokSeq)
+  labelStatements(tokSeq)
+  labelKeywords(tokSeq)
+  for tok in tokSeq.mitems:
+    case tok.literal
+    of "(": tok.ty = tokLParen
+    of ")": tok.ty = tokRParen
+    else: discard
   tokSeq
