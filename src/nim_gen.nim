@@ -201,6 +201,8 @@ proc nimNot(b: bool) {.cdecl, importc.}
 proc rsColorRed(s: cstring): cstring {.cdecl, importc.}
 proc rsColorGreen(s: cstring): cstring {.cdecl, importc.}
 proc rsColorBlue(s: cstring): cstring {.cdecl, importc.}
+proc rsColorYellow(s: cstring): cstring {.cdecl, importc.}
+proc rsColorBrightYellow(s: cstring): cstring {.cdecl, importc.}
 proc rsColorReset(s: cstring): cstring {.cdecl, importc.}
 """)
       elif cur.value == "ffiMath":

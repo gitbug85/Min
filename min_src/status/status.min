@@ -1,0 +1,14 @@
+util io
+util ansiColors
+util string
+
+completeStep = arg(1)
+argument = arg(2)
+mut message = ""
+
+if strEq(completeStep, "file"):
+    message = strConcat("Transpiling file: ", argument)
+    say colorBrightYellow(message)
+if strEq(completeStep, "lexing"):
+    message = "Lexing complete"
+    say colorBrightYellow(message)

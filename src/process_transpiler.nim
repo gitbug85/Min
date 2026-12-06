@@ -33,6 +33,8 @@ let processes* = {
     "colorRed": "rsColorRed",
     "colorGreen": "rsColorGreen",
     "colorBlue": "rsColorBlue",
+    "colorYellow": "rsColorYellow",
+    "colorBrightYellow": "rsColorBrightYellow",
     "colorReset": "rsColorReset",
     # ffiMath
     "ffiAdd": "intAdd",

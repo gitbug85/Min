@@ -1,7 +1,7 @@
 import std/strutils
 
 type
-  TokTy = enum
+  TokTy* = enum
     tokNone, tokString, tokPath, tokRegex, tokIdent
 
   Tok* = object
@@ -10,21 +10,21 @@ type
     ln*: int
     ty*: TokTy
 
-proc splitByLines(content: string): seq[Tok] =
+proc splitByLines*(content: string): seq[Tok] =
   var lineNum = 0
 
   for line in content.splitLines():
     result.add(Tok(literal: line, col: 0, ln: lineNum, ty: TokTy.tokNone))
     inc lineNum
 
-proc getCompositeType(c: char): tuple[state: TokTy, tokTy: TokTy] =
+proc getCompositeType*(c: char): tuple[state: TokTy, tokTy: TokTy] =
   case c
   of '"': (TokTy.tokString, TokTy.tokString)
   of '\'': (TokTy.tokPath, TokTy.tokPath)
   of '`': (TokTy.tokRegex, TokTy.tokRegex)
   else: (TokTy.tokNone, TokTy.tokString)
 
-proc handleDelimiter(c: char, backslashBefore: var bool, compositeStatus: var TokTy, lexeme: var string, newTokSeq: var seq[Tok], lineNum: int, charPos: int) =
+proc handleDelimiter*(c: char, backslashBefore: var bool, compositeStatus: var TokTy, lexeme: var string, newTokSeq: var seq[Tok], lineNum: int, charPos: int) =
   if backslashBefore:
     lexeme.add(c)
     return
@@ -36,7 +36,7 @@ proc handleDelimiter(c: char, backslashBefore: var bool, compositeStatus: var To
   else:
     compositeStatus = state
 
-proc processChar(c: char, backslashBefore: var bool, compositeStatus: var TokTy, lexeme: var string, newTokSeq: var seq[Tok], lineNum: int, charPos: int) =
+proc processChar*(c: char, backslashBefore: var bool, compositeStatus: var TokTy, lexeme: var string, newTokSeq: var seq[Tok], lineNum: int, charPos: int) =
   case c
   of '"', '\'', '`':
     handleDelimiter(c, backslashBefore, compositeStatus, lexeme, newTokSeq, lineNum, charPos)
@@ -49,7 +49,7 @@ proc processChar(c: char, backslashBefore: var bool, compositeStatus: var TokTy,
     lexeme.add(c)
     backslashBefore = false
 
-proc splitBySpacing(tokSeq: seq[Tok]) =
+proc splitBySpacing*(tokSeq: var seq[Tok]) =
   var newTokSeq: seq[Tok] = @[]
 
   for tok in tokSeq:
@@ -62,11 +62,9 @@ proc splitBySpacing(tokSeq: seq[Tok]) =
       processChar(c, backslashBefore, compositeStatus, lexeme, newTokSeq, tok.ln, charPos)
       inc charPos
 
-  # For testing
-  for tok in newTokSeq:
-    echo tok.literal
+  tokSeq = newTokSeq
 
-proc lex*(content: cstring): int =
+proc lex*(content: cstring): seq[Tok] =
   var tokSeq = splitByLines($content)
   splitBySpacing(tokSeq)
-  return 0
+  tokSeq
