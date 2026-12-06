@@ -1,4 +1,4 @@
-import lexer
+import tokenizer
 
 proc printTokens(name: string, toks: seq[Tok]) =
   for tok in toks:
@@ -34,3 +34,33 @@ secondThing = 5
 
 toks = lex(test)
 printTokens("Test 4", toks)
+
+test = "0231"
+
+var result = isInt(test)
+echo $result
+
+test = "231"
+
+result = isInt(test)
+echo $result
+
+test = "231"
+
+result = isFloat(test)
+echo $result
+
+test = "231.31"
+
+result = isFloat(test)
+echo $result
+
+test = "0231.31"
+
+result = isFloat(test)
+echo $result
+
+test = "231.031"
+
+result = isFloat(test)
+echo $result

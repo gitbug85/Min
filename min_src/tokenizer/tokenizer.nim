@@ -1,4 +1,4 @@
-import std/strutils
+import std/[strutils, re]
 
 type
   TokTy* = enum
@@ -89,7 +89,29 @@ proc splitBySpacing*(tokSeq: var seq[Tok]) =
 
   tokSeq = newTokSeq
 
+proc isInt*(s: string): bool =
+  result = s.match(re"^(0|[1-9][0-9]*)$")
+
+proc isIntAcceptLeadingZeros*(s: string): bool =
+  result = s.match(re"^[0-9]+$")
+
+proc isFloat*(s: string): bool =
+  let parts = s.split('.')
+  result = parts.len == 2 and isInt(parts[0]) and isIntAcceptLeadingZeros(parts[1])
+
+proc labelNums*(tokSeq: var seq[Tok]) =
+  var newTokSeq: seq[Tok] = @[]
+
+  for tok in tokSeq:
+    if isInt(tok.literal):
+      echo "Found integer"
+    if isFloat(tok.literal):
+      echo "Found float"
+
+  tokSeq = newTokSeq
+
 proc lex*(content: cstring): seq[Tok] =
   var tokSeq = splitByLines($content)
   splitBySpacing(tokSeq)
+
   tokSeq
