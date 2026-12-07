@@ -30,17 +30,20 @@ type
     tokPush, tokPop,
 
     # Pointers
-    tokDeref, tokAddressOf
+    tokDeref, tokAddressOf,
 
     # Statements
     tokIf, tokElif, tokElse, tokCase, tokOf,
-    tokFor, tokWhile, tokReturn, tokBreak, tokContinue,
+    tokFor, tokIn, tokWhile, tokReturn, tokBreak, tokContinue,
 
     # Keywords
-    tokMut, tokFlex, tokMutFlex
+    tokMut, tokFlex, tokMutFlex,
 
     # Parenthesis
-    tokLParen, tokRParen
+    tokLParen, tokRParen,
+
+    # Concatination
+    tokConcat, tokConcatAssign
 
   Tok* = object
     literal*: string
@@ -144,6 +147,29 @@ proc labelNums*(tokSeq: var seq[Tok]) =
     if isFloat(tok.literal):
       tok.ty = TokTy.tokFlo
 
+proc seperate*(tokSeq: var seq[Tok]) =
+  var newTokSeq: seq[Tok] = @[]
+  let chars: seq[char] = @['(', ')']
+
+  var lexemes: seq[string] = @[]
+  var lexeme = ""
+
+  for tok in tokSeq:
+    for c in tok.literal:
+      if chars.contains(c):
+        lexemes.add(lexeme)
+        lexemes.add($c)
+        lexeme = ""
+      else:
+        lexeme &= c
+
+    for lex in lexemes:
+      echo lex
+
+# In the future seperate more characters and then join them here for operators while labeling them
+proc joinAndLabelOps(strings: seq[string], tokSeq: var seq[Tok]) =
+  discard
+
 proc labelOps*(tokSeq: var seq[Tok]) =
   for tok in tokSeq.mitems:
     case tok.literal
@@ -189,6 +215,8 @@ proc labelOps*(tokSeq: var seq[Tok]) =
     # Pointers
     of "@": tok.ty = tokDeref
     of "<-": tok.ty = tokAddressOf
+    # Strings
+    of "w": tok.ty = tokConcat
     else:
       discard
 
@@ -201,6 +229,7 @@ proc labelStatements*(tokSeq: var seq[Tok]) =
     of "case": tok.ty = tokCase
     of "of": tok.ty = tokOf
     of "for": tok.ty = tokFor
+    of "in": tok.ty = tokIn
     of "while": tok.ty = tokWhile
     of "return": tok.ty = tokReturn
     of "break": tok.ty = tokBreak

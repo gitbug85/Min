@@ -64,3 +64,7 @@ test = "231.031"
 
 result = isFloat(test)
 echo $result
+
+toks = @[Tok(literal: "awesome(test)", col: 4, ln: 4, ty: TokTy.tokNone)]
+
+seperate(toks)
