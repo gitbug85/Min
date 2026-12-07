@@ -65,6 +65,7 @@ test = "231.031"
 result = isFloat(test)
 echo $result
 
-toks = @[Tok(literal: "awesome(test)", col: 4, ln: 4, ty: TokTy.tokNone)]
+test = "test(test)"
 
-seperate(toks)
+toks = lex(test)
+printTokens("Test 5", toks)

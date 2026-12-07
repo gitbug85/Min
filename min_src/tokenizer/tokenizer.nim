@@ -147,7 +147,7 @@ proc labelNums*(tokSeq: var seq[Tok]) =
     if isFloat(tok.literal):
       tok.ty = TokTy.tokFlo
 
-proc seperate*(tokSeq: var seq[Tok]) =
+proc splitByChars*(tokSeq: var seq[Tok]) =
   var newTokSeq: seq[Tok] = @[]
   let chars: seq[char] = @['(', ')']
 
@@ -163,8 +163,13 @@ proc seperate*(tokSeq: var seq[Tok]) =
       else:
         lexeme &= c
 
+    if lexemes.len == 0:
+      newTokSeq.add(tok)
+
     for lex in lexemes:
-      echo lex
+      newTokSeq.add(Tok(literal: lex, col: tok.col, ln: tok.ln, ty: tok.ty))
+
+  tokSeq = newTokSeq
 
 # In the future seperate more characters and then join them here for operators while labeling them
 proc joinAndLabelOps(strings: seq[string], tokSeq: var seq[Tok]) =
@@ -247,6 +252,7 @@ proc labelKeywords*(tokSeq: var seq[Tok]) =
 proc lex*(content: cstring): seq[Tok] =
   var tokSeq = splitByLines($content)
   splitBySpacing(tokSeq)
+  splitByChars(tokSeq)
   labelNums(tokSeq)
   labelOps(tokSeq)
   labelStatements(tokSeq)
