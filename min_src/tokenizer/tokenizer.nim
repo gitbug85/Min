@@ -249,7 +249,8 @@ proc labelKeywords*(tokSeq: var seq[Tok]) =
     of "mutflex": tok.ty = tokMutFlex
     else: discard
 
-proc lex*(content: cstring): seq[Tok] =
+proc tokenize*(content: cstring): seq[Tok] =
+  echo content
   var tokSeq = splitByLines($content)
   splitBySpacing(tokSeq)
   splitByChars(tokSeq)
@@ -262,4 +263,6 @@ proc lex*(content: cstring): seq[Tok] =
     of "(": tok.ty = tokLParen
     of ")": tok.ty = tokRParen
     else: discard
+  for tok in tokSeq:
+    echo tok.literal
   tokSeq

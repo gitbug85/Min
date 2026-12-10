@@ -22,7 +22,7 @@ printTokens("Test 2", toks)
 test = """
 mut string = "Wow !""""
 
-toks = lex(test)
+toks = tokenize(test)
 printTokens("Test 3", toks)
 
 test = """
@@ -32,8 +32,13 @@ secondThing = 5
 
 """
 
-toks = lex(test)
+toks = tokenize(test)
 printTokens("Test 4", toks)
+
+test = """echo "test""""
+
+toks = tokenize(test)
+printTokens("Test 5", toks)
 
 test = "0231"
 
@@ -67,5 +72,5 @@ echo $result
 
 test = "test(test)"
 
-toks = lex(test)
+toks = tokenize(test)
 printTokens("Test 5", toks)
