@@ -16,6 +16,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install GitHub CLI
+        uses: cli/cli@v2
+
+      - name: Install Min
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.local/bin"
+
+          # Download the latest release archive
+          gh release download \
+            --repo gitbug85/Min \
+            --pattern '*.zip' \
+            --dir "$RUNNER_TEMP/min"
+
+          # Extract the release
+          unzip -o "$RUNNER_TEMP/min"/*.zip -d "$RUNNER_TEMP/min/extracted"
+
+          # Run the project's installer
+          cd "$RUNNER_TEMP/min/extracted"
+          chmod +x install.sh
+          ./install.sh
+
       # Install Nim
       - name: Setup Nim
         uses: iffy/install-nim@v5

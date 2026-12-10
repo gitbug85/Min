@@ -1,43 +1,25 @@
-import std/parseopt
-import tokens
-import nim_gen
-import std/strformat
-import osproc
-import lexer
-import std/json
-import os
-import animate
-import codegen
+import std/[parseopt, strformat, osproc, json, os]
+import tokenizer/tokenizer
 
-# Returns the new nim path
 proc transpile(path: string): string =
   if path == "":
     quit("Usage: min <command t or c> <path>", 1)
 
   if not fileExists(path):
-    quit "File not found!"
+    quit "Min file not found at" & path
 
   let fileInfo = splitFile(path)
   if not (fileInfo.ext == ".min"):
-    quit "Incorrect file extension!"
-  var lexemes: seq[Segment] = lex(path)
-  var tokens: seq[Token] = tokenize(lexemes)
+    quit "Incorrect file extension! The path is: " & path
 
-  for tok in tokens:
-    echo tok.kind
+  let contents = readFile(path)
 
-  # Testing out ast here until ready
-  # var nim_code = lower(tokens, "nim")
-  # echo nim_code
+  var toks: seq[Tok] = tokenize(contents)
 
-  var content = llower(tokens, "nim")
-  let parent = parentDir(path)
-  let (_, stem, _) = splitFile(path)
-  let basename = stem & ".nim"
-  let full_path = parent / basename
-  animate(true, 500)
-  writeFile(full_path, content)
-  full_path
+  var nim_path = changeFileExt(path, "nim")
+
+  writeFile(nim_path, "")
+  nim_path
 
 var p = initOptParser()
 
@@ -64,12 +46,10 @@ while true:
 
 if command == "t":
   let nim_path = transpile(path)
-  echo nim_path
 elif command == "c":
   let nim_path = transpile(path)
-  echo nim_path
   if not fileExists(nim_path):
-    quit "File not found!"
+    quit "Nim file not found at" & nim_path
   let (output, exitCode) = execCmdEx(&"nim c {nim_path}")
   echo "Exit code: ", exitCode
   echo "Output:\n", output
