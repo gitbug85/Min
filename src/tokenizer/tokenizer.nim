@@ -37,7 +37,7 @@ type
     tokFor, tokIn, tokWhile, tokReturn, tokBreak, tokContinue,
 
     # Keywords
-    tokMut, tokFlex, tokMutFlex,
+    tokMut, tokCast, tokMutCast,
 
     # Parenthesis
     tokLParen, tokRParen,
@@ -245,8 +245,8 @@ proc labelKeywords*(tokSeq: var seq[Tok]) =
   for tok in tokSeq.mitems:
     case tok.literal
     of "mut": tok.ty = tokMut
-    of "flex": tok.ty = tokFlex
-    of "mutflex": tok.ty = tokMutFlex
+    of "cast": tok.ty = tokCast
+    of "mutcast": tok.ty = tokMutCast
     else: discard
 
 proc tokenize*(content: cstring): seq[Tok] =

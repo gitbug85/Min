@@ -1,5 +1,6 @@
 import std/[parseopt, strformat, osproc, json, os]
 import tokenizer/tokenizer
+import ast/ast
 
 proc transpile(path: string): string =
   if path == "":
@@ -15,6 +16,7 @@ proc transpile(path: string): string =
   let contents = readFile(path)
 
   var toks: seq[Tok] = tokenize(contents)
+  var ast: seq[Node] = genAst(toks)
 
   var nim_path = changeFileExt(path, "nim")
 
