@@ -23,32 +23,31 @@ proc transpile(path: string, debug: bool): string =
   writeFile(nim_path, "")
   nim_path
 
-proc getArgs(command: var string, path: var string) =
-  var p = initOptParser()
+proc printDebugStep(step_name: string, ok: bool, specifics: string) =
+  if ok:
+    echo "Step: ", step_name, " Status: [ OK ]: ", specifics
+  else:
+    quit("Step: " & step_name & " Status: [ ERROR ]: " & specifics)
 
-  while true:
-    p.next()
+proc getArgs(command: var string, option: var string, path: var string) =
+  let count = paramCount()
+  let step_name = "Verifying command line arguments"
 
-    case p.kind
-    of cmdEnd:
-      break
+  if count < 3:
+    printDebugStep(step_name, false, "Wrong number of command line arguments")
+  
+  command = paramStr(1)
+  option = paramStr(2)
+  path = paramStr(3)
 
-    of cmdShortOption, cmdLongOption:
-      discard
-
-    of cmdArgument:
-      if command == "":
-        command = p.key
-      elif command == "t" or command == "c" and path == "":
-        path = p.key
-      else:
-        quit("Unexpected argument: " & p.key, 1)
+  printDebugStep(step_name, true, "Command: " & command & " Option: " & option & " Path: " & path)
 
 proc main() =
   var command = ""
+  var option = ""
   var path = ""
 
-  getArgs(command, path)
+  getArgs(command, option, path)
 
   if command == "t":
     let nim_path = transpile(path, true)

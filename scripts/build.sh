@@ -1,1 +1,1 @@
-nim c -d:release -o:./bin/min ./src/min.nim
+nim c -d:danger -o:./bin/min ./src/min.nim
