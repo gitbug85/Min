@@ -6,7 +6,6 @@ import osproc
 import lexer
 import std/json
 import os
-import animate
 import codegen
 
 # Returns the new nim path
@@ -35,7 +34,6 @@ proc transpile(path: string): string =
   let (_, stem, _) = splitFile(path)
   let basename = stem & ".nim"
   let full_path = parent / basename
-  animate(true, 500)
   writeFile(full_path, content)
   full_path
 

@@ -6,7 +6,7 @@ proc printDebugStep(step_name: string, ok: bool, specifics: string) =
   let arguments = " \"" & step_name & "\" " & $ok & " \"" & specifics & "\" "
   let selfPath = getAppFilename()
   let parent = parentDir(selfPath)
-  let (output, exitCode) = execCmdEx((parent / "debug_printing") & arguments)
+  let (output, exitCode) = execCmdEx((parent / "ok_or_error") & arguments)
   echo output
   if not ok:
     quit(1)
@@ -47,7 +47,7 @@ proc main() =
     var toks: seq[Tok] = tokenize(contents)
     # var ast: seq[Node] = genAst(toks)
 
-    nim_path = changeFileExt(path, "nim")
+    let nim_path = changeFileExt(path, "nim")
     writeFile(nim_path, "")
 
     if not fileExists(nim_path):

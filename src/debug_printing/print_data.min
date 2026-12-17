@@ -1,0 +1,8 @@
+util io
+util ansiColors
+util string
+
+tabs = arg(1)
+data = arg(2)
+
+say strConcat(tabs, colorBrightYellow(data))

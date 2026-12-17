@@ -43,7 +43,10 @@ type
     tokLParen, tokRParen,
 
     # Concatination
-    tokConcat, tokConcatAssign
+    tokConcat, tokConcatAssign,
+
+    # Whitespace
+    tokTab, tokNewline
 
   Tok* = object
     literal*: string
@@ -96,6 +99,16 @@ proc processChar*(c: char, backslashBefore: var bool, compositeStatus: var TokTy
       newTokSeq.add(Tok(literal: lexeme, col: charPos, ln: lineNum, ty: TokTy.tokIdent))
       lexeme = ""
       inComment = false
+  of '\t':
+    if inComment:
+      return
+    if compositeStatus in {tokString, tokPath, tokRegex}:
+      lexeme &= c
+    else:
+      if lexeme != "":
+        newTokSeq.add(Tok(literal: lexeme, col: charPos, ln: lineNum, ty: TokTy.tokIdent))
+        lexeme = ""
+      newTokSeq.add(Tok(literal: "\t", col: charPos, ln: lineNum, ty: TokTy.tokTab))
   of '#':
     if compositeStatus in {tokString, tokPath, tokRegex}:
       lexeme &= c
@@ -109,7 +122,6 @@ proc processChar*(c: char, backslashBefore: var bool, compositeStatus: var TokTy
 
 proc splitBySpacing*(tokSeq: var seq[Tok]) =
   var newTokSeq: seq[Tok] = @[]
-  var tokPos = 0
   var charPos = 0
   var lexeme = ""
 
@@ -122,11 +134,10 @@ proc splitBySpacing*(tokSeq: var seq[Tok]) =
       processChar(c, backslashBefore, compositeStatus, lexeme, newTokSeq, tok.ln, charPos, inComment)
       inc charPos
 
-    if tokPos == len(tokSeq)-1:
-      if lexeme != "":
-        newTokSeq.add(Tok(literal: lexeme, col: charPos, ln: tok.ln, ty: TokTy.tokIdent))
-
-    inc tokPos
+    if lexeme != "":
+      newTokSeq.add(Tok(literal: lexeme, col: charPos, ln: tok.ln, ty: TokTy.tokIdent))
+      lexeme = ""
+    newTokSeq.add(Tok(literal: "\n", col: charPos, ln: tok.ln, ty: TokTy.tokNewline))
 
   tokSeq = newTokSeq
 
@@ -151,13 +162,18 @@ proc splitByChars*(tokSeq: var seq[Tok]) =
   var newTokSeq: seq[Tok] = @[]
   let chars: seq[char] = @['(', ')']
 
-  var lexemes: seq[string] = @[]
-  var lexeme = ""
-
   for tok in tokSeq:
+    if tok.ty in {tokTab, tokNewline}:
+      newTokSeq.add(tok)
+      continue
+
+    var lexemes: seq[string] = @[]
+    var lexeme = ""
+
     for c in tok.literal:
       if chars.contains(c):
-        lexemes.add(lexeme)
+        if lexeme != "":
+          lexemes.add(lexeme)
         lexemes.add($c)
         lexeme = ""
       else:
@@ -165,6 +181,10 @@ proc splitByChars*(tokSeq: var seq[Tok]) =
 
     if lexemes.len == 0:
       newTokSeq.add(tok)
+      continue
+
+    if lexeme != "":
+      lexemes.add(lexeme)
 
     for lex in lexemes:
       newTokSeq.add(Tok(literal: lex, col: tok.col, ln: tok.ln, ty: tok.ty))
