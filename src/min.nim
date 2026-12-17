@@ -2,27 +2,6 @@ import std/[parseopt, strformat, osproc, json, os]
 import tokenizer/tokenizer
 # import ast/ast
 
-proc transpile(path: string, debug: bool): string =
-  if path == "":
-    quit("Usage: min <command t or c> <path>", 1)
-
-  if not fileExists(path):
-    quit "Min file not found at" & path
-
-  let fileInfo = splitFile(path)
-  if not (fileInfo.ext == ".min"):
-    quit "Incorrect file extension! The path is: " & path
-
-  let contents = readFile(path)
-
-  var toks: seq[Tok] = tokenize(contents)
-  # var ast: seq[Node] = genAst(toks)
-
-  var nim_path = changeFileExt(path, "nim")
-
-  writeFile(nim_path, "")
-  nim_path
-
 proc printDebugStep(step_name: string, ok: bool, specifics: string) =
   let arguments = " \"" & step_name & "\" " & $ok & " \"" & specifics & "\" "
   let selfPath = getAppFilename()
@@ -63,10 +42,14 @@ proc main() =
   getArgs(command, option, path)
   verifyPath(path)
 
-  if command == "t":
-    let nim_path = transpile(path, true)
-  elif command == "c":
-    let nim_path = transpile(path, true)
+  if command == "c": # Compile
+    let contents = readFile(path)
+    var toks: seq[Tok] = tokenize(contents)
+    # var ast: seq[Node] = genAst(toks)
+
+    nim_path = changeFileExt(path, "nim")
+    writeFile(nim_path, "")
+
     if not fileExists(nim_path):
       quit "Nim file not found at" & nim_path
     let (output, exitCode) = execCmdEx(&"nim c {nim_path}")
