@@ -1,59 +1,258 @@
+import std/strutils
 import ../tokenizer/tokenizer
 
 type
-    Parser* = ref object
-        toks: seq[Token]
-        pos: int
+  Parser* = ref object
+    toks: seq[Tok]
+    pos: int
 
-    Node* = ref object of RootObj # ref object of RootObj to enable inheritance
-        name: string
+  Node* = ref object of RootObj # ref object of RootObj to enable inheritance
+    name*: string
 
-    Assignment* = ref object of Node
-        mutable: bool
-        castable: bool
-        identifier: string
-        value: Node
+  Identifier* = ref object of Node
+    identifier*: string
 
-    String* = ref object of Node
-        literal: string
-        dynamic: bool
+  Assignment* = ref object of Node
+    mutable*: bool
+    castable*: bool
+    identifier*: string
+    value*: Node
 
-    Integer* = ref object of Node
-        literal: int
-        bits: string
+  String* = ref object of Node
+    literal*: string
+    dynamic*: bool
 
-    FnCall* = ref object of Node
-        identifier: string
-        arguments: Node
+  Integer* = ref object of Node
+    literal*: int
+    bits*: string
+
+  Float* = ref object of Node
+    literal*: float
+    bits*: string
+
+  FnCall* = ref object of Node
+    identifier*: string
+    arguments*: seq[Node]
+
+  If* = ref object of Node
+    condition*: Node
+    body*: seq[Node]
+
+  BinaryOperation* = ref object of Node
+    operator*: TokTy
+    lOperand*: Node
+    rOperand*: Node
+
+  UnaryOperation* = ref object of Node
+    operator*: TokTy
+    operand*: Node
+
+# Constructors
+
+proc newIdentifier*(identifier: string): Identifier =
+  Identifier(name: "IDENTIFIER", identifier: identifier)
+
+proc newAssignment*(identifier: string, value: Node, mutable = false, castable = false): Assignment =
+  Assignment(name: "ASSIGNMENT", identifier: identifier, value: value, mutable: mutable, castable: castable)
+
+proc newString*(literal: string, dynamic = false): String =
+  String(name: "STRING", literal: literal, dynamic: dynamic)
+
+proc newInteger*(literal: int, bits = "32"): Integer =
+  Integer(name: "INTEGER", literal: literal, bits: bits)
+
+proc newFloat*(literal: float, bits = "64"): Float =
+  Float(name: "FLOAT", literal: literal, bits: bits)
+
+proc newFnCall*(identifier: string, arguments: seq[Node]): FnCall =
+  FnCall(name: "FN_CALL", identifier: identifier, arguments: arguments)
+
+proc newIf*(condition: Node, body: seq[Node]): If =
+  If(name: "IF", condition: condition, body: body)
+
+proc newBinaryOperation*(operator: TokTy, lOperand, rOperand: Node): BinaryOperation =
+  BinaryOperation(name: "BINARY_OPERATION", operator: operator, lOperand: lOperand, rOperand: rOperand)
+
+proc newUnaryOperation*(operator: TokTy, operand: Node): UnaryOperation =
+  UnaryOperation(name: "UNARY_OPERATION", operator: operator, operand: operand)
 
 # Helper functions
 
+proc atEnd(self: Parser): bool =
+  self.pos >= self.toks.len
+
 proc current(self: Parser): Tok =
+  if self.atEnd():
+    return Tok(literal: "", ty: TokTy.tokNone)
   self.toks[self.pos]
 
 proc next(self: Parser): Tok =
+  if self.pos + 1 >= self.toks.len:
+    return Tok(literal: "", ty: TokTy.tokNone)
   self.toks[self.pos + 1]
 
+proc advance(self: Parser) =
+  inc self.pos
+
+proc atLineEnd(self: Parser): bool =
+  self.atEnd() or self.current().ty == TokTy.tokNewline
+
+proc fail(tok: Tok, msg: string) =
+  raise newException(ValueError, msg & " (line " & $(tok.ln + 1) & ")")
+
 proc expect(self: Parser, ty: TokTy): Tok =
-  let nextToken = self.toks[self.pos + 1]
+  let cur = self.current()
+  if self.atEnd() or cur.ty != ty:
+    fail(cur, "Expected '" & $ty & "', got '" & (if self.atEnd(): "end of file" else: $cur.ty) & "'")
+  self.advance()
+  return cur
 
-  if nextToken.kind == kind:
-    self.pos+=1
-    return nextToken
+# Skips newlines (and the tabs after the last one) and returns the indent of the
+# line that follows. Leaves the parser on the first token of that line.
+proc skipNewlines(self: Parser): int =
+  while not self.atEnd():
+    case self.current().ty
+    of TokTy.tokNewline:
+      result = 0
+      self.advance()
+    of TokTy.tokTab:
+      inc result
+      self.advance()
+    else:
+      break
 
-  raise newException(ValueError,
-    "Expected '" & kind & "', got '" & nextToken.kind & "'"
-  )
+# Operator precedence, 0 means "not a binary operator"
+proc precedence(ty: TokTy): int =
+  case ty
+  of TokTy.tokOr: 1
+  of TokTy.tokAnd: 2
+  of TokTy.tokEq, TokTy.tokNeq: 3
+  of TokTy.tokGt, TokTy.tokGte, TokTy.tokLt, TokTy.tokLte: 4
+  of TokTy.tokBitOr: 5
+  of TokTy.tokBitXor: 6
+  of TokTy.tokBitAnd: 7
+  of TokTy.tokShl, TokTy.tokShr: 8
+  of TokTy.tokConcat: 9
+  of TokTy.tokAdd, TokTy.tokSub: 10
+  of TokTy.tokMul, TokTy.tokDiv, TokTy.tokMod: 11
+  of TokTy.tokPow: 12
+  else: 0
 
-proc parseStatement(self: Parser) =
-  echo self.pos
+# Parsing
+
+proc parseExpression(self: Parser, minPrec = 1): Node
+
+proc parsePrimary(self: Parser): Node =
+  let cur = self.current()
+
+  if self.atEnd():
+    fail(cur, "Unexpected end of file while parsing expression")
+
+  case cur.ty
+  of TokTy.tokInt:
+    self.advance()
+    return newInteger(parseInt(cur.literal))
+  of TokTy.tokFlo:
+    self.advance()
+    return newFloat(parseFloat(cur.literal))
+  of TokTy.tokString:
+    self.advance()
+    return newString(cur.literal)
+  of TokTy.tokIdent:
+    self.advance()
+    return newIdentifier(cur.literal)
+  of TokTy.tokLParen:
+    self.advance()
+    result = self.parseExpression()
+    discard self.expect(TokTy.tokRParen)
+  of TokTy.tokSub, TokTy.tokNot, TokTy.tokBitNot, TokTy.tokDeref, TokTy.tokAddressOf:
+    self.advance()
+    return newUnaryOperation(cur.ty, self.parsePrimary())
+  else:
+    fail(cur, "Did not expect '" & $cur.ty & "' when parsing expression")
+
+# Precedence climbing, all binary operators are left associative
+proc parseExpression(self: Parser, minPrec = 1): Node =
+  result = self.parsePrimary()
+
+  while not self.atEnd():
+    let op = self.current()
+    let prec = precedence(op.ty)
+    if prec == 0 or prec < minPrec:
+      break
+    self.advance()
+    let rhs = self.parseExpression(prec + 1)
+    result = newBinaryOperation(op.ty, result, rhs)
+
+proc parseAssignment(self: Parser, mutable, castable: bool): Node =
+  let ident = self.expect(TokTy.tokIdent)
+  discard self.expect(TokTy.tokAssign)
+  let value = self.parseExpression()
+  return newAssignment(ident.literal, value, mutable, castable)
+
+proc parseFnCall(self: Parser): Node =
+  let ident = self.expect(TokTy.tokIdent)
+  var arguments: seq[Node] = @[]
+  while not self.atLineEnd():
+    arguments.add(self.parseExpression())
+  return newFnCall(ident.literal, arguments)
+
+proc parseStatement(self: Parser, indent: int): Node
+
+# Parses every following line indented deeper than `indent` as the block's body
+proc parseBlock(self: Parser, indent: int): seq[Node] =
+  while not self.atEnd():
+    let start = self.pos
+    let lineIndent = self.skipNewlines()
+    if self.atEnd() or lineIndent <= indent:
+      self.pos = start
+      break
+    result.add(self.parseStatement(lineIndent))
+
+proc parseIf(self: Parser, indent: int): Node =
+  discard self.expect(TokTy.tokIf)
+  let condition = self.parseExpression()
+  let body = self.parseBlock(indent)
+  return newIf(condition, body)
+
+proc parseStatement(self: Parser, indent: int): Node =
+  let cur = self.current()
+
+  case cur.ty
+  of TokTy.tokMut:
+    self.advance()
+    result = self.parseAssignment(true, false)
+  of TokTy.tokCast:
+    self.advance()
+    result = self.parseAssignment(false, true)
+  of TokTy.tokMutCast:
+    self.advance()
+    result = self.parseAssignment(true, true)
+  of TokTy.tokIdent:
+    if self.next().ty == TokTy.tokAssign:
+      result = self.parseAssignment(false, false)
+    else:
+      result = self.parseFnCall()
+  of TokTy.tokIf:
+    return self.parseIf(indent) # Consumes its own body
+  else:
+    fail(cur, "Unexpected token: " & $cur.ty)
+
+  if not self.atLineEnd():
+    fail(self.current(), "Expected end of line, got '" & $self.current().ty & "'")
 
 proc genAst*(toks: seq[Tok]): seq[Node] =
-  var parser = Parser(toks: toks, pos: 0)
-  var body: seq[Node] = @[]
-  let token_count = toks.len
+  # The tokenizer can leave empty identifiers behind where spaces were
+  var cleaned: seq[Tok] = @[]
+  for tok in toks:
+    if tok.ty == TokTy.tokIdent and tok.literal == "":
+      continue
+    cleaned.add(tok)
 
-  while parser.pos < token_count:
-    body.add(parseStatement())
-    var indents = self.skipNewlines()
-  return body
+  let parser = Parser(toks: cleaned, pos: 0)
+
+  while not parser.atEnd():
+    let indent = parser.skipNewlines()
+    if parser.atEnd():
+      break
+    result.add(parser.parseStatement(indent))

@@ -1,6 +1,6 @@
-import std/[parseopt, strformat, osproc, json, os]
+import std/[parseopt, strformat, strutils, osproc, json, os]
 import tokenizer/tokenizer
-# import ast/ast
+import ast/ast
 
 proc printDebugStep(step_name: string, ok: bool, specifics: string) =
   let arguments = " \"" & step_name & "\" " & $ok & " \"" & specifics & "\" "
@@ -34,6 +34,17 @@ proc verifyPath(path: string) =
 
   printDebugStep(step_name, true, "File exists and the extension is correct")
 
+proc debugPrintOffTokens(toks: seq[Tok]) =
+  let printer = parentDir(getAppFilename()) / "print_token_data"
+  for tok in toks:
+    # escape makes whitespace tokens (tab, newline) visible
+    let arguments = " " & quoteShell(escape(tok.literal)) &
+      " " & quoteShell($tok.ty) &
+      " " & quoteShell($tok.ln) &
+      " " & quoteShell($tok.col)
+    let (output, _) = execCmdEx(printer & arguments)
+    echo output
+
 proc main() =
   var command = ""
   var option = ""
@@ -45,7 +56,8 @@ proc main() =
   if command == "c": # Compile
     let contents = readFile(path)
     var toks: seq[Tok] = tokenize(contents)
-    # var ast: seq[Node] = genAst(toks)
+    debugPrintOffTokens(toks)
+    var ast: seq[Node] = genAst(toks)
 
     let nim_path = changeFileExt(path, "nim")
     writeFile(nim_path, "")

@@ -1,0 +1,13 @@
+util io
+util ansiColors
+util string
+
+literal = arg(1)
+ty = arg(2)
+ln = arg(3)
+col = arg(4)
+
+say strConcat(colorBlue("[ TOKEN ] "), colorYellow(ty))
+say strConcat("       literal: ", colorBrightYellow(literal))
+say strConcat("       line:    ", colorBrightYellow(ln))
+say strConcat("       column:  ", colorBrightYellow(col))
