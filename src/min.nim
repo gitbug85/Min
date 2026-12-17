@@ -45,6 +45,61 @@ proc debugPrintOffTokens(toks: seq[Tok]) =
     let (output, _) = execCmdEx(printer & arguments)
     echo output
 
+proc printAstNode(indent: string, label: string, details: string) =
+  let printer = parentDir(getAppFilename()) / "print_ast_node"
+  let arguments = " " & quoteShell(indent) &
+    " " & quoteShell(label) &
+    " " & quoteShell(details)
+  let (output, _) = execCmdEx(printer & arguments)
+  echo output
+
+# Prints a node and then recurses into its children, one tab deeper each time
+proc debugPrintAst(node: Node, depth: int = 0) =
+  let indent = "\t".repeat(depth)
+
+  if node of Assignment:
+    let n = Assignment(node)
+    printAstNode(indent, node.name, "identifier: " & n.identifier &
+      ", mutable: " & $n.mutable & ", castable: " & $n.castable)
+    debugPrintAst(n.value, depth + 1)
+  elif node of Identifier:
+    printAstNode(indent, node.name, "identifier: " & Identifier(node).identifier)
+  elif node of String:
+    let n = String(node)
+    printAstNode(indent, node.name, "literal: " & escape(n.literal) & ", dynamic: " & $n.dynamic)
+  elif node of Integer:
+    let n = Integer(node)
+    printAstNode(indent, node.name, "literal: " & $n.literal & ", bits: " & n.bits)
+  elif node of Float:
+    let n = Float(node)
+    printAstNode(indent, node.name, "literal: " & $n.literal & ", bits: " & n.bits)
+  elif node of FnCall:
+    let n = FnCall(node)
+    printAstNode(indent, node.name, "identifier: " & n.identifier)
+    for arg in n.arguments:
+      debugPrintAst(arg, depth + 1)
+  elif node of If:
+    let n = If(node)
+    printAstNode(indent, node.name, "")
+    debugPrintAst(n.condition, depth + 1)
+    for child in n.body:
+      debugPrintAst(child, depth + 1)
+  elif node of BinaryOperation:
+    let n = BinaryOperation(node)
+    printAstNode(indent, node.name, "operator: " & $n.operator)
+    debugPrintAst(n.lOperand, depth + 1)
+    debugPrintAst(n.rOperand, depth + 1)
+  elif node of UnaryOperation:
+    let n = UnaryOperation(node)
+    printAstNode(indent, node.name, "operator: " & $n.operator)
+    debugPrintAst(n.operand, depth + 1)
+  else:
+    printAstNode(indent, node.name, "")
+
+proc debugPrintAstNodes(nodes: seq[Node]) =
+  for node in nodes:
+    debugPrintAst(node)
+
 proc main() =
   var command = ""
   var option = ""
@@ -58,6 +113,7 @@ proc main() =
     var toks: seq[Tok] = tokenize(contents)
     debugPrintOffTokens(toks)
     var ast: seq[Node] = genAst(toks)
+    debugPrintAstNodes(ast)
 
     let nim_path = changeFileExt(path, "nim")
     writeFile(nim_path, "")

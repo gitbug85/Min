@@ -193,8 +193,12 @@ proc parseAssignment(self: Parser, mutable, castable: bool): Node =
 proc parseFnCall(self: Parser): Node =
   let ident = self.expect(TokTy.tokIdent)
   var arguments: seq[Node] = @[]
-  while not self.atLineEnd():
+  # Arguments are separated by commas: print x, "hi"
+  if not self.atLineEnd():
     arguments.add(self.parseExpression())
+    while not self.atEnd() and self.current().ty == TokTy.tokComma:
+      self.advance()
+      arguments.add(self.parseExpression())
   return newFnCall(ident.literal, arguments)
 
 proc parseStatement(self: Parser, indent: int): Node

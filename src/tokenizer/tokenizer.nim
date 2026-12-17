@@ -42,6 +42,9 @@ type
     # Parenthesis
     tokLParen, tokRParen,
 
+    # Separators
+    tokComma,
+
     # Concatination
     tokConcat, tokConcatAssign,
 
@@ -160,10 +163,11 @@ proc labelNums*(tokSeq: var seq[Tok]) =
 
 proc splitByChars*(tokSeq: var seq[Tok]) =
   var newTokSeq: seq[Tok] = @[]
-  let chars: seq[char] = @['(', ')']
+  let chars: seq[char] = @['(', ')', ',']
 
   for tok in tokSeq:
-    if tok.ty in {tokTab, tokNewline}:
+    # Whitespace and string-like literals must not be split
+    if tok.ty in {tokTab, tokNewline, tokString, tokPath, tokRegex}:
       newTokSeq.add(tok)
       continue
 
@@ -270,7 +274,6 @@ proc labelKeywords*(tokSeq: var seq[Tok]) =
     else: discard
 
 proc tokenize*(content: cstring): seq[Tok] =
-  echo content
   var tokSeq = splitByLines($content)
   splitBySpacing(tokSeq)
   splitByChars(tokSeq)
@@ -282,7 +285,6 @@ proc tokenize*(content: cstring): seq[Tok] =
     case tok.literal
     of "(": tok.ty = tokLParen
     of ")": tok.ty = tokRParen
+    of ",": tok.ty = tokComma
     else: discard
-  for tok in tokSeq:
-    echo tok.literal
   tokSeq

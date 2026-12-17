@@ -1,0 +1,9 @@
+util io
+util ansiColors
+util string
+
+indent = arg(1)
+label = arg(2)
+details = arg(3)
+
+say strConcat(indent, strConcat(colorBlue(label), strConcat("  ", colorBrightYellow(details))))

@@ -7,3 +7,7 @@ rm ./src/debug_printing/ok_or_error
 ./bin/min_old c ./src/debug_printing/print_token_data.min
 cp ./src/debug_printing/print_token_data ./bin/print_token_data
 rm ./src/debug_printing/print_token_data
+
+./bin/min_old c ./src/debug_printing/print_ast_node.min
+cp ./src/debug_printing/print_ast_node ./bin/print_ast_node
+rm ./src/debug_printing/print_ast_node
