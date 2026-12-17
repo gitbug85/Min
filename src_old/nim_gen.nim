@@ -134,7 +134,7 @@ proc expect_statement(tp: var Transpiler, tokens: var seq[Token]) =
       cur = tokens[0]
 
       var path = findExe("min")
-      var parent = parentDir(parentDir(path)) / "src"
+      var parent = parentDir(parentDir(path)) / "src_old"
       var standard_library = parent / "std" / (cur.value & ".a")
 
       if cur.value.startsWith("nim"):

@@ -24,10 +24,13 @@ proc transpile(path: string, debug: bool): string =
   nim_path
 
 proc printDebugStep(step_name: string, ok: bool, specifics: string) =
-  if ok:
-    echo "Step: ", step_name, " Status: [ OK ]: ", specifics
-  else:
-    quit("Step: " & step_name & " Status: [ ERROR ]: " & specifics)
+  let arguments = " \"" & step_name & "\" " & $ok & " \"" & specifics & "\" "
+  let selfPath = getAppFilename()
+  let parent = parentDir(selfPath)
+  let (output, exitCode) = execCmdEx((parent / "debug_printing") & arguments)
+  echo output
+  if not ok:
+    quit(1)
 
 proc getArgs(command: var string, option: var string, path: var string) =
   let count = paramCount()
@@ -35,12 +38,22 @@ proc getArgs(command: var string, option: var string, path: var string) =
 
   if count < 3:
     printDebugStep(step_name, false, "Wrong number of command line arguments")
-  
+
   command = paramStr(1)
   option = paramStr(2)
   path = paramStr(3)
 
   printDebugStep(step_name, true, "Command: " & command & " Option: " & option & " Path: " & path)
+
+proc verifyPath(path: string) =
+  let step_name = "Verifying path"
+  if not fileExists(path):
+    printDebugStep(step_name, false, "File does not exist at that location. \\\"" & path & "\\\"")
+  let (_, filename, ext) = splitFile(path)
+  if ext != ".min":
+    printDebugStep(step_name, false, "File must have .min extension. \\\"" & filename & ext & "\\\"")
+
+  printDebugStep(step_name, true, "File exists and the extension is correct")
 
 proc main() =
   var command = ""
@@ -48,6 +61,7 @@ proc main() =
   var path = ""
 
   getArgs(command, option, path)
+  verifyPath(path)
 
   if command == "t":
     let nim_path = transpile(path, true)
