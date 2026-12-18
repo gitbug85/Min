@@ -142,6 +142,28 @@ proc precedence(ty: TokTy): int =
 
 proc parseExpression(self: Parser, minPrec = 1): Node
 
+proc parseArguments(self: Parser, untilRParen: bool): seq[Node] =
+  # Arguments are separated by commas
+  if untilRParen:
+    if self.current().ty == TokTy.tokRParen:
+      return
+  elif self.atLineEnd():
+    return
+
+  result.add(self.parseExpression())
+  while not self.atEnd() and self.current().ty == TokTy.tokComma:
+    self.advance()
+    result.add(self.parseExpression())
+
+# Parses '(' arguments ')' for the identifier that was already consumed
+proc parseParenCall(self: Parser, ident: Tok): Node =
+  if self.current().ty != TokTy.tokLParen:
+    fail(self.current(), "Expected '(' after function '" & ident.literal & "'")
+  self.advance()
+  let arguments = self.parseArguments(true)
+  discard self.expect(TokTy.tokRParen)
+  return newFnCall(ident.literal, arguments)
+
 proc parsePrimary(self: Parser): Node =
   let cur = self.current()
 
@@ -160,6 +182,9 @@ proc parsePrimary(self: Parser): Node =
     return newString(cur.literal)
   of TokTy.tokIdent:
     self.advance()
+    # A call inside an expression or argument always needs parenthesis
+    if self.current().ty == TokTy.tokLParen:
+      return self.parseParenCall(cur)
     return newIdentifier(cur.literal)
   of TokTy.tokLParen:
     self.advance()
@@ -190,16 +215,21 @@ proc parseAssignment(self: Parser, mutable, castable: bool): Node =
   let value = self.parseExpression()
   return newAssignment(ident.literal, value, mutable, castable)
 
+# Only these functions can be called without parenthesis around the arguments
+const parenlessFns = ["say", "echo", "quit"]
+
 proc parseFnCall(self: Parser): Node =
   let ident = self.expect(TokTy.tokIdent)
-  var arguments: seq[Node] = @[]
-  # Arguments are separated by commas: print x, "hi"
-  if not self.atLineEnd():
-    arguments.add(self.parseExpression())
-    while not self.atEnd() and self.current().ty == TokTy.tokComma:
-      self.advance()
-      arguments.add(self.parseExpression())
-  return newFnCall(ident.literal, arguments)
+
+  if ident.literal in parenlessFns:
+    # say "hi", x
+    return newFnCall(ident.literal, self.parseArguments(false))
+
+  # print(x, "hi")
+  if self.current().ty != TokTy.tokLParen:
+    fail(self.current(), "Expected '(' after function '" & ident.literal &
+      "', only " & parenlessFns.join(", ") & " can be called without parenthesis")
+  return self.parseParenCall(ident)
 
 proc parseStatement(self: Parser, indent: int): Node
 

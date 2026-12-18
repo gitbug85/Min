@@ -1,0 +1,6 @@
+echo "echo"
+quit "quit"
+say "say"
+
+doThing(1, 2)
+wow(4, 3)

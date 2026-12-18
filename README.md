@@ -35,3 +35,5 @@ if strEq(operator, "x"):
 Resources:
 https://github.com/rust-lang/rust/blob/main/compiler/rustc_lexer/src/lib.rs
 https://github.com/nim-lang/Nim/blob/devel/compiler/lexer.nim
+https://createlang.rs/01_calculator/basic_llvm.html <- Bruh why couldn't I have found something like this earlier
+https://godbolt.org/
