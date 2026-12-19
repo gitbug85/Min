@@ -12,3 +12,4 @@ src/__pycache__
 tests/arithmetic
 tests/greeting
 tests/classify
+tests/paths

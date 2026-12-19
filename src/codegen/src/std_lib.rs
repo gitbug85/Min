@@ -1,5 +1,5 @@
 // Signatures of the Rust standard library (src/std/*.rs) as seen from min code.
-// A function's min name is its symbol without the "rs" prefix and with a
+// A function's min name is its symbol without the "rs" or "nim" prefix and with a
 // lowercase first letter: rsStrConcat -> strConcat.
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -63,14 +63,24 @@ const PATH: &[StdFn] = &[
     f("hasExtOf", "rsHasExtOf", &[Str, Str], Bool),
 ];
 
-// use `std.io` -> the functions of io.rs
+// Nim std functions (src/std/nimPath.nim) are exported with C names the same way
+const NIM_PATH: &[StdFn] = &[
+    f("joinPath", "nimJoinPath", &[Str, Str], Str),
+    f("parentDir", "nimParentDir", &[Str], Str),
+    f("basename", "nimBasename", &[Str], Str),
+    f("stem", "nimStem", &[Str], Str),
+    f("ext", "nimExt", &[Str], Str),
+];
+
+// use `rsstd.io` -> the functions of io.rs
 pub fn module(path: &str) -> Option<&'static [StdFn]> {
     match path {
-        "std.io" => Some(IO),
-        "std.string" => Some(STRING),
-        "std.math" => Some(MATH),
-        "std.ansiColors" => Some(ANSI_COLORS),
-        "std.path" => Some(PATH),
+        "rsstd.io" => Some(IO),
+        "rsstd.string" => Some(STRING),
+        "rsstd.math" => Some(MATH),
+        "rsstd.ansiColors" => Some(ANSI_COLORS),
+        "rsstd.path" => Some(PATH),
+        "nimstd.path" => Some(NIM_PATH),
         _ => None,
     }
 }

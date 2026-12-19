@@ -1,8 +1,8 @@
-use `std.io`
-use `std.string`
-use `std.math`
+use `rsstd.io`
+use `rsstd.string`
+use `rsstd.math`
 
-# Operator precedence and the integer helpers from std.math
+# Operator precedence and the integer helpers from rsstd.math
 mut total = 2 + 3 * 4
 say strConcat("2 + 3 * 4 = ", i32ToStr(total))
 

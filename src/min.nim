@@ -132,9 +132,11 @@ proc main() =
     printDebugStep(step_name, true, "Wrote " & ll_path)
 
     # The standard library (bin/std.a) is a Rust static library, so Rust's runtime needs these
+    # and bin/nim_std.a is the part of the standard library written in Nim
     let stdLib = parentDir(getAppFilename()) / "std.a"
+    let nimStdLib = parentDir(getAppFilename()) / "nim_std.a"
     let (clangOutput, clangExit) = execCmdEx("clang -Wno-override-module -o " & quoteShell(exe_path) & " " &
-      quoteShell(ll_path) & " " & quoteShell(stdLib) & " -lpthread -ldl -lm")
+      quoteShell(ll_path) & " " & quoteShell(stdLib) & " " & quoteShell(nimStdLib) & " -lpthread -ldl -lm")
     removeFile(ll_path)
     if clangExit != 0:
       printDebugStep("Compiling LLVM", false, clangOutput.strip().replace("\"", "\\\""))

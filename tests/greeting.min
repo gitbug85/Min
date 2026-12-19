@@ -1,6 +1,6 @@
-use `std.io`
-use `std.string`
-use `std.ansiColors`
+use `rsstd.io`
+use `rsstd.string`
+use `rsstd.ansiColors`
 
 # Strings, colors and comparing strings
 name = "Min"

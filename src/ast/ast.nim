@@ -44,7 +44,7 @@ type
     rOperand*: Node
 
   Use* = ref object of Node
-    path*: string # use `std.io`
+    path*: string # use `rsstd.io`
 
   UnaryOperation* = ref object of Node
     operator*: TokTy

@@ -1,6 +1,6 @@
-use `std.io`
-use `std.ansiColors`
-use `std.string`
+use `rsstd.io`
+use `rsstd.ansiColors`
+use `rsstd.string`
 
 indent = arg(1)
 label = arg(2)

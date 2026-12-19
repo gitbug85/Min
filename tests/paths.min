@@ -1,0 +1,16 @@
+use `rsstd.io`
+use `nimstd.path`
+use `rsstd.path`
+
+# Path helpers from Nim (nimstd.path) next to the Rust ones (rsstd.path)
+path = joinPath("/home/k", "notes.txt")
+say path
+say parentDir(path)
+say basename(path)
+say stem(path)
+say ext(path)
+
+if hasExtOf(path, "txt"):
+	say "is a txt file"
+if isFile(path):
+	say "never prints, the file does not exist"

@@ -1,6 +1,6 @@
-use `std.io`
-use `std.ansiColors`
-use `std.string`
+use `rsstd.io`
+use `rsstd.ansiColors`
+use `rsstd.string`
 
 step_name = arg(1)
 ok = arg(2)
