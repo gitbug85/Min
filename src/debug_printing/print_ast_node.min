@@ -1,6 +1,6 @@
-util io
-util ansiColors
-util string
+use `std.io`
+use `std.ansiColors`
+use `std.string`
 
 indent = arg(1)
 label = arg(2)

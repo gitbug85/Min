@@ -12,3 +12,11 @@ cp ./src/codegen/target/release/codegen ./bin/
 
 # Standard library: every src/std/*.rs module in one static library
 rustc --edition 2021 --crate-type staticlib --crate-name min_std -C opt-level=3 ./src/std/lib.rs -o ./bin/std.a
+
+# Debug printing programs written in min, compiled with the compiler built above.
+# Each src/debug_printing/<name>.min ends up as bin/<name>
+for source in ./src/debug_printing/*.min; do
+    name="$(basename "$source" .min)"
+    ./bin/min c o "$source" > /dev/null || { echo "Failed to compile $source"; exit 1; }
+    mv "./src/debug_printing/$name" "./bin/$name"
+done
