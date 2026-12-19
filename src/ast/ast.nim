@@ -43,6 +43,9 @@ type
     lOperand*: Node
     rOperand*: Node
 
+  Use* = ref object of Node
+    path*: string # use `std.io`
+
   UnaryOperation* = ref object of Node
     operator*: TokTy
     operand*: Node
@@ -72,6 +75,9 @@ proc newIf*(condition: Node, body: seq[Node]): If =
 
 proc newBinaryOperation*(operator: TokTy, lOperand, rOperand: Node): BinaryOperation =
   BinaryOperation(name: "BINARY_OPERATION", operator: operator, lOperand: lOperand, rOperand: rOperand)
+
+proc newUse*(path: string): Use =
+  Use(name: "USE", path: path)
 
 proc newUnaryOperation*(operator: TokTy, operand: Node): UnaryOperation =
   UnaryOperation(name: "UNARY_OPERATION", operator: operator, operand: operand)
@@ -267,6 +273,9 @@ proc parseStatement(self: Parser, indent: int): Node =
       result = self.parseAssignment(false, false)
     else:
       result = self.parseFnCall()
+  of TokTy.tokUse:
+    self.advance()
+    result = newUse(self.expect(TokTy.tokPath).literal)
   of TokTy.tokIf:
     return self.parseIf(indent) # Consumes its own body
   else:
@@ -325,6 +334,8 @@ proc toJson*(node: Node): JsonNode =
     let n = BinaryOperation(node)
     result = %*{"operator": $n.operator, "lOperand": toJson(n.lOperand),
                 "rOperand": toJson(n.rOperand)}
+  elif node of Use:
+    result = %*{"path": Use(node).path}
   elif node of UnaryOperation:
     let n = UnaryOperation(node)
     result = %*{"operator": $n.operator, "operand": toJson(n.operand)}

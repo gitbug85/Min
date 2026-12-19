@@ -9,3 +9,6 @@ export LLVM_SYS_201_PREFIX=/usr/lib/llvm-20
 
 cargo build --release --manifest-path ./src/codegen/Cargo.toml
 cp ./src/codegen/target/release/codegen ./bin/
+
+# Standard library: every src/std/*.rs module in one static library
+rustc --edition 2021 --crate-type staticlib --crate-name min_std -C opt-level=3 ./src/std/lib.rs -o ./bin/std.a

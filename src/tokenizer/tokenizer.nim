@@ -37,7 +37,7 @@ type
     tokFor, tokIn, tokWhile, tokReturn, tokBreak, tokContinue,
 
     # Keywords
-    tokMut, tokCast, tokMutCast,
+    tokMut, tokCast, tokMutCast, tokUse,
 
     # Parenthesis
     tokLParen, tokRParen,
@@ -67,8 +67,8 @@ proc splitByLines*(content: string): seq[Tok] =
 proc getCompositeType*(c: char): tuple[state: TokTy, tokTy: TokTy] =
   case c
   of '"': (TokTy.tokString, TokTy.tokString)
-  of '\'': (TokTy.tokPath, TokTy.tokPath)
-  of '`': (TokTy.tokRegex, TokTy.tokRegex)
+  of '`': (TokTy.tokPath, TokTy.tokPath)
+  of '\'': (TokTy.tokRegex, TokTy.tokRegex)
   else: (TokTy.tokNone, TokTy.tokString)
 
 proc handleDelimiter*(c: char, backslashBefore: var bool, compositeStatus: var TokTy, lexeme: var string, newTokSeq: var seq[Tok], lineNum: int, charPos: int) =
@@ -76,11 +76,19 @@ proc handleDelimiter*(c: char, backslashBefore: var bool, compositeStatus: var T
     lexeme.add(c)
     return
   let (state, tokTy) = getCompositeType(c)
+  if compositeStatus != TokTy.tokNone and compositeStatus != state:
+    # A different kind of quote inside a literal, like the ' in "it's", is just text
+    lexeme.add(c)
+    return
   if compositeStatus == state:
     compositeStatus = TokTy.tokNone
     newTokSeq.add(Tok(literal: lexeme, col: charPos, ln: lineNum, ty: tokTy))
     lexeme = ""
   else:
+    # Text right before an opening quote, like the call in f("x"), is its own token
+    if lexeme != "":
+      newTokSeq.add(Tok(literal: lexeme, col: charPos, ln: lineNum, ty: TokTy.tokIdent))
+      lexeme = ""
     compositeStatus = state
 
 proc processChar*(c: char, backslashBefore: var bool, compositeStatus: var TokTy, lexeme: var string, newTokSeq: var seq[Tok], lineNum: int, charPos: int, inComment: var bool) =
@@ -154,8 +162,13 @@ proc isFloat*(s: string): bool =
   let parts = s.split('.')
   result = parts.len == 2 and isInt(parts[0]) and isIntAcceptLeadingZeros(parts[1])
 
+proc isLiteral(tok: Tok): bool =
+  tok.ty in {tokString, tokPath, tokRegex}
+
 proc labelNums*(tokSeq: var seq[Tok]) =
   for tok in tokSeq.mitems:
+    if tok.isLiteral:
+      continue
     if isInt(tok.literal):
       tok.ty = TokTy.tokInt
     if isFloat(tok.literal):
@@ -201,6 +214,8 @@ proc joinAndLabelOps(strings: seq[string], tokSeq: var seq[Tok]) =
 
 proc labelOps*(tokSeq: var seq[Tok]) =
   for tok in tokSeq.mitems:
+    if tok.isLiteral:
+      continue
     case tok.literal
     # Arithmetic
     of "+": tok.ty = tokAdd
@@ -251,6 +266,8 @@ proc labelOps*(tokSeq: var seq[Tok]) =
 
 proc labelStatements*(tokSeq: var seq[Tok]) =
   for tok in tokSeq.mitems:
+    if tok.isLiteral:
+      continue
     case tok.literal
     of "if": tok.ty = tokIf
     of "elif": tok.ty = tokElif
@@ -267,10 +284,13 @@ proc labelStatements*(tokSeq: var seq[Tok]) =
 
 proc labelKeywords*(tokSeq: var seq[Tok]) =
   for tok in tokSeq.mitems:
+    if tok.isLiteral:
+      continue
     case tok.literal
     of "mut": tok.ty = tokMut
     of "cast": tok.ty = tokCast
     of "mutcast": tok.ty = tokMutCast
+    of "use": tok.ty = tokUse
     else: discard
 
 proc tokenize*(content: cstring): seq[Tok] =

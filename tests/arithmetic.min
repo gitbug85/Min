@@ -1,0 +1,14 @@
+use `std.io`
+use `std.string`
+use `std.math`
+
+# Operator precedence and the integer helpers from std.math
+mut total = 2 + 3 * 4
+say strConcat("2 + 3 * 4 = ", i32ToStr(total))
+
+total = total - 4
+say strConcat("minus 4 = ", i32ToStr(total))
+
+say strConcat("42 / 5 = ", i32ToStr(intDiv(42, 5)))
+say strConcat("42 % 5 = ", i32ToStr(42 % 5))
+say strConcat("parsed + 8 = ", i32ToStr(add(strToi32("34"), 8)))

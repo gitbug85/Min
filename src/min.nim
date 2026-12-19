@@ -89,6 +89,8 @@ proc debugPrintAst(node: Node, depth: int = 0) =
     printAstNode(indent, node.name, "operator: " & $n.operator)
     debugPrintAst(n.lOperand, depth + 1)
     debugPrintAst(n.rOperand, depth + 1)
+  elif node of Use:
+    printAstNode(indent, node.name, "path: " & Use(node).path)
   elif node of UnaryOperation:
     let n = UnaryOperation(node)
     printAstNode(indent, node.name, "operator: " & $n.operator)
@@ -129,7 +131,10 @@ proc main() =
       printDebugStep(step_name, false, cgOutput.strip().replace("\"", "\\\""))
     printDebugStep(step_name, true, "Wrote " & ll_path)
 
-    let (clangOutput, clangExit) = execCmdEx("clang -Wno-override-module -o " & quoteShell(exe_path) & " " & quoteShell(ll_path))
+    # The standard library (bin/std.a) is a Rust static library, so Rust's runtime needs these
+    let stdLib = parentDir(getAppFilename()) / "std.a"
+    let (clangOutput, clangExit) = execCmdEx("clang -Wno-override-module -o " & quoteShell(exe_path) & " " &
+      quoteShell(ll_path) & " " & quoteShell(stdLib) & " -lpthread -ldl -lm")
     removeFile(ll_path)
     if clangExit != 0:
       printDebugStep("Compiling LLVM", false, clangOutput.strip().replace("\"", "\\\""))

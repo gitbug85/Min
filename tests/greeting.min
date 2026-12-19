@@ -1,0 +1,14 @@
+use `std.io`
+use `std.string`
+use `std.ansiColors`
+
+# Strings, colors and comparing strings
+name = "Min"
+greeting = strConcat("Hello, ", name)
+say colorGreen(greeting)
+say strConcat("Length: ", i32ToStr(strLen(greeting)))
+
+if strEq(name, "Min")
+	say colorYellow("The name matches")
+if strEq(name, "Other")
+	say "This never prints"

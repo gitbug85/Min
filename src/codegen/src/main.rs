@@ -4,10 +4,13 @@ use std::{env, fs, process};
 use inkwell::builder::Builder;
 use inkwell::context::Context;
 use inkwell::module::Module;
-use inkwell::types::{BasicMetadataTypeEnum, BasicTypeEnum};
+use inkwell::types::{BasicMetadataTypeEnum, BasicType, BasicTypeEnum};
 use inkwell::values::{BasicMetadataValueEnum, BasicValueEnum, FunctionValue, IntValue, PointerValue};
 use inkwell::{AddressSpace, FloatPredicate, IntPredicate};
 use serde::Deserialize;
+
+mod std_lib;
+use std_lib::{StdFn, Ty};
 
 // The AST as written by the Nim side (see toJson in src/ast/ast.nim)
 #[derive(Deserialize, Debug)]
@@ -49,6 +52,8 @@ enum Node {
         #[serde(rename = "rOperand")]
         r_operand: Box<Node>,
     },
+    #[serde(rename = "USE")]
+    Use { path: String },
     #[serde(rename = "UNARY_OPERATION")]
     UnaryOperation { operator: String, operand: Box<Node> },
 }
@@ -67,6 +72,7 @@ struct Codegen<'ctx> {
     builder: Builder<'ctx>,
     function: FunctionValue<'ctx>,
     vars: HashMap<String, Var<'ctx>>,
+    imported: HashMap<&'static str, StdFn>, // functions brought in by use
     blocks: usize,
 }
 
@@ -81,7 +87,7 @@ impl<'ctx> Codegen<'ctx> {
         let entry = context.append_basic_block(function, "entry");
         builder.position_at_end(entry);
 
-        Codegen { context, module, builder, function, vars: HashMap::new(), blocks: 0 }
+        Codegen { context, module, builder, function, vars: HashMap::new(), imported: HashMap::new(), blocks: 0 }
     }
 
     fn ptr_type(&self) -> inkwell::types::PointerType<'ctx> {
@@ -120,6 +126,7 @@ impl<'ctx> Codegen<'ctx> {
     fn statement(&mut self, node: &Node) -> Res<()> {
         match node {
             Node::Assignment { identifier, mutable, value, .. } => self.assignment(identifier, *mutable, value),
+            Node::Use { path } => self.use_module(path),
             Node::FnCall { identifier, arguments } => self.fn_call(identifier, arguments),
             Node::If { condition, body } => self.if_statement(condition, body),
             _ => Err("Expression is not a statement".to_string()),
@@ -164,8 +171,84 @@ impl<'ctx> Codegen<'ctx> {
         Ok(())
     }
 
+    fn use_module(&mut self, path: &str) -> Res<()> {
+        let functions = std_lib::module(path).ok_or(format!("Unknown module '{}'", path))?;
+        for func in functions {
+            self.imported.insert(func.name, *func);
+        }
+        Ok(())
+    }
+
+    fn llvm_type(&self, ty: Ty) -> BasicTypeEnum<'ctx> {
+        match ty {
+            Ty::Str => self.ptr_type().into(),
+            Ty::I32 => self.context.i32_type().into(),
+            Ty::I64 => self.context.i64_type().into(),
+            Ty::Bool => self.context.i8_type().into(), // Rust bool is a byte in the C abi
+            Ty::Void => unreachable!("void has no value type"),
+        }
+    }
+
+    // Calls a function from the Rust standard library, None for void functions
+    fn std_call(&mut self, func: StdFn, arguments: &[Node]) -> Res<Option<BasicValueEnum<'ctx>>> {
+        if arguments.len() != func.params.len() {
+            return Err(format!("'{}' takes {} argument(s), got {}", func.name, func.params.len(), arguments.len()));
+        }
+
+        let mut args: Vec<BasicMetadataValueEnum<'ctx>> = vec![];
+        for (argument, param) in arguments.iter().zip(func.params) {
+            let val = self.expression(argument)?;
+            let mismatch = || format!("Wrong argument type for '{}'", func.name);
+            let val: BasicValueEnum<'ctx> = match (param, val) {
+                (Ty::Str, BasicValueEnum::PointerValue(_)) => val,
+                (Ty::I32 | Ty::I64 | Ty::Bool, BasicValueEnum::IntValue(int)) => {
+                    let target = self.llvm_type(*param).into_int_type();
+                    // Booleans (i1) are zero extended, other integers keep their sign
+                    let signed = int.get_type().get_bit_width() != 1;
+                    self.builder.build_int_cast_sign_flag(int, target, signed, "arg").map_err(|e| e.to_string())?.into()
+                }
+                _ => return Err(mismatch()),
+            };
+            args.push(val.into());
+        }
+
+        let param_types: Vec<BasicMetadataTypeEnum<'ctx>> = func.params.iter().map(|p| self.llvm_type(*p).into()).collect();
+        let function = match self.module.get_function(func.symbol) {
+            Some(existing) => existing,
+            None => {
+                let fn_type = match func.ret {
+                    Ty::Void => self.context.void_type().fn_type(&param_types, false),
+                    ret => self.llvm_type(ret).fn_type(&param_types, false),
+                };
+                self.module.add_function(func.symbol, fn_type, None)
+            }
+        };
+
+        let call = self.builder.build_call(function, &args, "").map_err(|e| e.to_string())?;
+        if func.ret == Ty::Void {
+            return Ok(None);
+        }
+        let result = call.try_as_basic_value().basic().ok_or("Function returned no value")?;
+
+        if func.ret == Ty::Bool {
+            let byte = result.into_int_value();
+            let truth = self
+                .builder
+                .build_int_compare(IntPredicate::NE, byte, byte.get_type().const_zero(), "bool")
+                .map_err(|e| e.to_string())?;
+            return Ok(Some(truth.into()));
+        }
+        Ok(Some(result))
+    }
+
     // say, echo and quit are built in; they print their arguments back to back
     fn fn_call(&mut self, name: &str, arguments: &[Node]) -> Res<()> {
+        // Imported functions win over the built in ones
+        if let Some(func) = self.imported.get(name).copied() {
+            self.std_call(func, arguments)?;
+            return Ok(());
+        }
+
         let (newline, to_stderr) = match name {
             "say" => (true, false),
             "echo" => (false, false),
@@ -273,7 +356,15 @@ impl<'ctx> Codegen<'ctx> {
                 let r = self.expression(r_operand)?;
                 self.binary(operator, l, r)
             }
-            Node::FnCall { identifier, .. } => Err(format!("Function '{}' does not produce a value", identifier)),
+            Node::FnCall { identifier, arguments } => {
+                let func = self.imported.get(identifier.as_str()).copied();
+                match func {
+                    Some(func) => self
+                        .std_call(func, arguments)?
+                        .ok_or(format!("Function '{}' does not produce a value", identifier)),
+                    None => Err(format!("Function '{}' does not produce a value", identifier)),
+                }
+            }
             _ => Err("Statement used as a value".to_string()),
         }
     }

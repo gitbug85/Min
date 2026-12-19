@@ -42,9 +42,6 @@ Flexible Type: Type can change bits ie i32 -> i64
 &prot: immutable & inflexable reference
 &ref: reference
 
-use -> runtime
-imp -> everything else
-
 mut hello = "Yello"
 mut world = "world!"
 hello = "H" + hello[1..]
