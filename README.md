@@ -1,6 +1,6 @@
 # Min
 
-Programming language which transpiles to Nim. I'm making it with the goal of simplifying operators.
+Programming language which transpiles to Nim.
 
 ### Install
 Download the latest release. Put the folder where you want it. Then run ```install.sh```.\
@@ -33,7 +33,7 @@ if strEq(operator, "x"):
 ```
 
 Resources:
-https://github.com/rust-lang/rust/blob/main/compiler/rustc_lexer/src/lib.rs
-https://github.com/nim-lang/Nim/blob/devel/compiler/lexer.nim
-https://createlang.rs/01_calculator/basic_llvm.html <- Bruh why couldn't I have found something like this earlier
-https://godbolt.org/
+ - https://github.com/rust-lang/rust/blob/main/compiler/rustc_lexer/src/lib.rs
+ - https://github.com/nim-lang/Nim/blob/devel/compiler/lexer.nim
+ - https://createlang.rs/01_calculator/basic_llvm.html
+ - https://godbolt.org

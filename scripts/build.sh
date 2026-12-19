@@ -1,12 +1,11 @@
 nim c -d:danger -o:./bin/min ./src/min.nim
-./bin/min_old c ./src/debug_printing/ok_or_error.min
-cp ./src/debug_printing/ok_or_error ./bin/ok_or_error
-rm ./src/debug_printing/ok_or_error
 
-./bin/min_old c ./src/debug_printing/print_token_data.min
-cp ./src/debug_printing/print_token_data ./bin/print_token_data
-rm ./src/debug_printing/print_token_data
+if ! dpkg -s llvm-20-dev &>/dev/null; then
+    sudo apt install -y llvm-20-dev
+    sudo apt install -y libpolly-20-dev
+fi
 
-./bin/min_old c ./src/debug_printing/print_ast_node.min
-cp ./src/debug_printing/print_ast_node ./bin/print_ast_node
-rm ./src/debug_printing/print_ast_node
+export LLVM_SYS_201_PREFIX=/usr/lib/llvm-20
+
+cargo build --release --manifest-path ./src/codegen/Cargo.toml
+cp ./src/codegen/target/release/codegen ./bin/
