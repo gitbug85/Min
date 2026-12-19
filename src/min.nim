@@ -2,7 +2,13 @@ import std/[parseopt, strformat, strutils, osproc, json, os]
 import tokenizer/tokenizer
 import ast/ast
 
+# Set by the -d option: min c -d ./path/to/file.min
+var debug = false
+
+# Successful steps are only shown in debug mode, errors always are
 proc printDebugStep(step_name: string, ok: bool, specifics: string) =
+  if ok and not debug:
+    return
   let arguments = " \"" & step_name & "\" " & $ok & " \"" & specifics & "\" "
   let selfPath = getAppFilename()
   let parent = parentDir(selfPath)
@@ -15,12 +21,17 @@ proc getArgs(command: var string, option: var string, path: var string) =
   let count = paramCount()
   let step_name = "Verifying command line arguments"
 
-  if count < 3:
-    printDebugStep(step_name, false, "Wrong number of command line arguments")
+  # min <command> [option] <path>
+  if count < 2 or count > 3:
+    printDebugStep(step_name, false, "Usage: min <command> [-d] <path>")
 
   command = paramStr(1)
-  option = paramStr(2)
-  path = paramStr(3)
+  if count == 3:
+    option = paramStr(2)
+    if option != "-d":
+      printDebugStep(step_name, false, "Unknown option. \\\"" & option & "\\\"")
+    debug = true
+  path = paramStr(count)
 
   printDebugStep(step_name, true, "Command: " & command & " Option: " & option & " Path: " & path)
 
@@ -113,9 +124,11 @@ proc main() =
   if command == "c": # Compile
     let contents = readFile(path)
     var toks: seq[Tok] = tokenize(contents)
-    debugPrintOffTokens(toks)
+    if debug == true:
+      debugPrintOffTokens(toks)
     var ast: seq[Node] = genAst(toks)
-    debugPrintAstNodes(ast)
+    if debug == true:
+      debugPrintAstNodes(ast)
 
     # The AST goes to the Rust codegen as json, which writes LLVM IR using inkwell
     let step_name = "Generating LLVM"
@@ -129,7 +142,8 @@ proc main() =
     removeFile(json_path)
     if cgExit != 0:
       printDebugStep(step_name, false, cgOutput.strip().replace("\"", "\\\""))
-    printDebugStep(step_name, true, "Wrote " & ll_path)
+    if debug == true:
+      printDebugStep(step_name, true, "Wrote " & ll_path)
 
     # The standard library (bin/std.a) is a Rust static library, so Rust's runtime needs these
     # and bin/nim_std.a is the part of the standard library written in Nim
@@ -140,7 +154,8 @@ proc main() =
     removeFile(ll_path)
     if clangExit != 0:
       printDebugStep("Compiling LLVM", false, clangOutput.strip().replace("\"", "\\\""))
-    printDebugStep("Compiling LLVM", true, "Wrote " & exe_path)
+    if debug == true:
+      printDebugStep("Compiling LLVM", true, "Wrote " & exe_path)
   else:
     quit("Unknown command: " & command, 1)
 

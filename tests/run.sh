@@ -8,7 +8,7 @@ fail=0
 for expected in *.expected; do
     name="${expected%.expected}"
     cp "$name.min" "$work/"
-    if ! "$min" c o "$work/$name.min" > "$work/$name.log" 2>&1; then
+    if ! "$min" c "$work/$name.min" > "$work/$name.log" 2>&1; then
         echo "FAIL $name (did not compile, see below)"; cat "$work/$name.log"; fail=1; continue
     fi
     if diff <("$work/$name") "$expected" > "$work/$name.diff"; then

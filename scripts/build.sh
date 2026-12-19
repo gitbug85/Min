@@ -20,6 +20,6 @@ nim c --app:staticlib --noMain --mm:arc -d:danger -d:useMalloc --hints:off -o:./
 # Each src/debug_printing/<name>.min ends up as bin/<name>
 for source in ./src/debug_printing/*.min; do
     name="$(basename "$source" .min)"
-    ./bin/min c o "$source" > /dev/null || { echo "Failed to compile $source"; exit 1; }
+    ./bin/min c "$source" > /dev/null || { echo "Failed to compile $source"; exit 1; }
     mv "./src/debug_printing/$name" "./bin/$name"
 done
