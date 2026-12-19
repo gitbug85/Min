@@ -43,7 +43,7 @@ type
     tokLParen, tokRParen,
 
     # Separators
-    tokComma,
+    tokComma, tokColon,
 
     # Concatination
     tokConcat, tokConcatAssign,
@@ -176,7 +176,7 @@ proc labelNums*(tokSeq: var seq[Tok]) =
 
 proc splitByChars*(tokSeq: var seq[Tok]) =
   var newTokSeq: seq[Tok] = @[]
-  let chars: seq[char] = @['(', ')', ',']
+  let chars: seq[char] = @['(', ')', ',', ':']
 
   for tok in tokSeq:
     # Whitespace and string-like literals must not be split
@@ -306,5 +306,6 @@ proc tokenize*(content: cstring): seq[Tok] =
     of "(": tok.ty = tokLParen
     of ")": tok.ty = tokRParen
     of ",": tok.ty = tokComma
+    of ":": tok.ty = tokColon
     else: discard
   tokSeq

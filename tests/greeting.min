@@ -8,7 +8,7 @@ greeting = strConcat("Hello, ", name)
 say colorGreen(greeting)
 say strConcat("Length: ", i32ToStr(strLen(greeting)))
 
-if strEq(name, "Min")
+if strEq(name, "Min"):
 	say colorYellow("The name matches")
-if strEq(name, "Other")
+if strEq(name, "Other"):
 	say "This never prints"

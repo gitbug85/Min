@@ -1,0 +1,2 @@
+ - Result type? Option type? look at benefits
+ - What is the difference between an array, sequence, and vector

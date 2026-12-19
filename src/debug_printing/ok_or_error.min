@@ -6,9 +6,9 @@ step_name = arg(1)
 ok = arg(2)
 specifics = arg(3)
 
-if strEq(ok, "true")
+if strEq(ok, "true"):
 	say strConcat(colorGreen("[ OK ] "), colorYellow(step_name))
-if strEq(ok, "false")
+if strEq(ok, "false"):
 	say strConcat(colorRed("[ ERROR ] "), colorYellow(step_name))
 
 say strConcat("       ", colorBrightYellow(specifics))

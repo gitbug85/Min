@@ -252,6 +252,7 @@ proc parseBlock(self: Parser, indent: int): seq[Node] =
 proc parseIf(self: Parser, indent: int): Node =
   discard self.expect(TokTy.tokIf)
   let condition = self.parseExpression()
+  discard self.expect(TokTy.tokColon) # if x == 3:
   let body = self.parseBlock(indent)
   return newIf(condition, body)
 

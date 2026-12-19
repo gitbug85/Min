@@ -1,0 +1,3 @@
+ - Nim std code to Rust std code
+ - Make .gitingore files stuff just one at root
+ - Update the README.md w/ new release and clarify what long term plans are in the PLAN.md
