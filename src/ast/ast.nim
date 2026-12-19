@@ -1,4 +1,4 @@
-import std/strutils
+import std/[strutils, json]
 import ../tokenizer/tokenizer
 
 type
@@ -290,3 +290,50 @@ proc genAst*(toks: seq[Tok]): seq[Node] =
     if parser.atEnd():
       break
     result.add(parser.parseStatement(indent))
+
+# JSON, handed to the Rust codegen. Every node carries its name as "kind"
+
+proc toJson*(node: Node): JsonNode =
+  if node of Assignment:
+    let n = Assignment(node)
+    result = %*{"identifier": n.identifier, "mutable": n.mutable,
+                "castable": n.castable, "value": toJson(n.value)}
+  elif node of Identifier:
+    result = %*{"identifier": Identifier(node).identifier}
+  elif node of String:
+    let n = String(node)
+    result = %*{"literal": n.literal, "dynamic": n.dynamic}
+  elif node of Integer:
+    let n = Integer(node)
+    result = %*{"literal": n.literal, "bits": n.bits}
+  elif node of Float:
+    let n = Float(node)
+    result = %*{"literal": n.literal, "bits": n.bits}
+  elif node of FnCall:
+    let n = FnCall(node)
+    var arguments = newJArray()
+    for arg in n.arguments:
+      arguments.add(toJson(arg))
+    result = %*{"identifier": n.identifier, "arguments": arguments}
+  elif node of If:
+    let n = If(node)
+    var body = newJArray()
+    for child in n.body:
+      body.add(toJson(child))
+    result = %*{"condition": toJson(n.condition), "body": body}
+  elif node of BinaryOperation:
+    let n = BinaryOperation(node)
+    result = %*{"operator": $n.operator, "lOperand": toJson(n.lOperand),
+                "rOperand": toJson(n.rOperand)}
+  elif node of UnaryOperation:
+    let n = UnaryOperation(node)
+    result = %*{"operator": $n.operator, "operand": toJson(n.operand)}
+  else:
+    result = newJObject()
+
+  result["kind"] = %node.name
+
+proc toJson*(nodes: seq[Node]): JsonNode =
+  result = newJArray()
+  for node in nodes:
+    result.add(toJson(node))

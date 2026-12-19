@@ -115,15 +115,25 @@ proc main() =
     var ast: seq[Node] = genAst(toks)
     debugPrintAstNodes(ast)
 
-    let nim_path = changeFileExt(path, "nim")
-    writeFile(nim_path, "")
+    # The AST goes to the Rust codegen as json, which writes LLVM IR using inkwell
+    let step_name = "Generating LLVM"
+    let json_path = changeFileExt(path, "json")
+    let ll_path = changeFileExt(path, "ll")
+    let exe_path = changeFileExt(path, "")
+    let codegen = parentDir(getAppFilename()) / "codegen"
 
-    if not fileExists(nim_path):
-      quit "Nim file not found at" & nim_path
-    let (output, exitCode) = execCmdEx(&"nim c {nim_path}")
-    echo "Exit code: ", exitCode
-    echo "Output:\n", output
-    removeFile(nim_path)
+    writeFile(json_path, pretty(toJson(ast)))
+    let (cgOutput, cgExit) = execCmdEx(quoteShell(codegen) & " " & quoteShell(json_path) & " " & quoteShell(ll_path))
+    removeFile(json_path)
+    if cgExit != 0:
+      printDebugStep(step_name, false, cgOutput.strip().replace("\"", "\\\""))
+    printDebugStep(step_name, true, "Wrote " & ll_path)
+
+    let (clangOutput, clangExit) = execCmdEx("clang -Wno-override-module -o " & quoteShell(exe_path) & " " & quoteShell(ll_path))
+    removeFile(ll_path)
+    if clangExit != 0:
+      printDebugStep("Compiling LLVM", false, clangOutput.strip().replace("\"", "\\\""))
+    printDebugStep("Compiling LLVM", true, "Wrote " & exe_path)
   else:
     quit("Unknown command: " & command, 1)
 
