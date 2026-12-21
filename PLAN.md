@@ -1,6 +1,5 @@
 # Quick
- - Improve lexing visibility & functions
- - Improve error collecting
+ - 
 
 # Broad
 
