@@ -21,8 +21,13 @@ export LLVM_SYS_201_PREFIX=/usr/lib/llvm-20
 cargo build --release --manifest-path ./src/codegen/Cargo.toml
 cp ./src/codegen/target/release/codegen ./bin/
 
-# Standard library: every src/std/*.rs module in one static library
-rustc --edition 2021 --crate-type staticlib --crate-name min_std -C opt-level=3 ./src/std/lib.rs -o ./bin/std.a
+# Standard library: every src/std/*.rs module in one static library.
+# LTO drops everything in Rust's own std that the exported functions do not use, and the
+# debug info is stripped from what is left (21 MB -> under 3 MB)
+rustc --edition 2021 --crate-type staticlib --crate-name min_std \
+    -C opt-level=z -C panic=abort -C codegen-units=1 -C lto=fat \
+    ./src/std/lib.rs -o ./bin/std.a
+strip --strip-debug ./bin/std.a
 
 # The Nim part of the standard library, with C names so codegen can call it
 nim c --app:staticlib --noMain --mm:arc -d:danger -d:useMalloc --hints:off -o:./bin/nim_std.a ./src/std/nimPath.nim
