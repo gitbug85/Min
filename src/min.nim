@@ -30,8 +30,12 @@ proc getArgs(command: var string, option: var string, path: var string) =
   command = paramStr(1)
   if count == 3:
     option = paramStr(2)
-    if option == "-d":
+    if option == "--printproc":
       mode = CompileMode.printProcMode
+    elif option == "--ll":
+      mode = CompileMode.llMode
+    elif option == "--size":
+      mode = CompileMode.sizeMode
     else:
       printDebugStep(step_name, false, "Unknown option. \\\"" & option & "\\\"")
   path = paramStr(count)
@@ -148,17 +152,34 @@ proc main() =
     if mode == CompileMode.printProcMode:
       printDebugStep(step_name, true, "Wrote " & ll_path)
 
+    # --ll: show the generated LLVM IR and stop, nothing is linked or left on disk
+    if mode == CompileMode.llMode:
+      stdout.write(readFile(ll_path))
+      removeFile(ll_path)
+      quit(0)
+
     # The standard library (bin/std.a) is a Rust static library, so Rust's runtime needs these
     # and bin/nim_std.a is the part of the standard library written in Nim
     let stdLib = parentDir(getAppFilename()) / "std.a"
     let nimStdLib = parentDir(getAppFilename()) / "nim_std.a"
+    # A plain compile drops unused code and strips symbols and debug info (the Rust std ships
+    # megabytes of it). --size uses the same flags so it reports the size of the real binary,
+    # the other modes keep symbols and debug info.
+    var shrinkFlags = ""
+    if mode in {CompileMode.justCompile, CompileMode.sizeMode}:
+      shrinkFlags = " -Wl,--gc-sections -s"
     let (clangOutput, clangExit) = execCmdEx("clang -Wno-override-module -o " & quoteShell(exe_path) & " " &
-      quoteShell(ll_path) & " " & quoteShell(stdLib) & " " & quoteShell(nimStdLib) & " -lpthread -ldl -lm")
+      quoteShell(ll_path) & " " & quoteShell(stdLib) & " " & quoteShell(nimStdLib) & " -lpthread -ldl -lm" & shrinkFlags)
     removeFile(ll_path)
     if clangExit != 0:
       printDebugStep("Compiling LLVM", false, clangOutput.strip().replace("\"", "\\\""))
     if mode == CompileMode.printProcMode:
       printDebugStep("Compiling LLVM", true, "Wrote " & exe_path)
+
+    # --size: the binary is built as usual, then its size in MB (1 MB = 1024 * 1024 bytes) is printed
+    if mode == CompileMode.sizeMode:
+      let megabytes = float(getFileSize(exe_path)) / (1024.0 * 1024.0)
+      echo formatFloat(megabytes, ffDecimal, 2), " MB"
   else:
     quit("Unknown command: " & command, 1)
 
