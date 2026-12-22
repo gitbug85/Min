@@ -9,28 +9,31 @@ If you want to print in debug mode use ```min c -d ./file.min```
 
 ### Example
 ```
-# Get standard libraries
-util math
-util string
-util io
-util rsPath
+use `rsstd.io`
+use `rsstd.string`
+use `rsstd.integerCasting`
+use `rsstd.ansiColors`
+use `rsstd.math`
 
-# Get Nim module
-use multiply
+count = argCount()
 
-# Get arguments
-l_operand = strToi32(arg(1))
-operator = arg(2)
-r_operand = strToi32(arg(3))
+if i64Asi32(count) != 4:
+    say strConcat("Wrong number of arguments: ", i32ToStr(count))
 
-# Print
-if strEq(operator, "+"):
-    say i32ToStr(add(l_operand, r_operand))
-if strEq(operator, "-"):
-    say i32ToStr(sub(l_operand, r_operand))
-if strEq(operator, "x"):
-    say i32ToStr(mult(l_operand, r_operand))
+l_operand = arg(1)
+op = arg(2)
+r_operand = arg(3)
 
+equation = strConcat(strConcat(strConcat(colorRed(l_operand), " "), strConcat(colorGreen(op), " ")), strConcat(colorRed(r_operand), colorGreen(" = ")))
+
+mut msg = "<number> <plus or minus> <number>"
+
+if strEq(op, "+"):
+    msg = strConcat(equation, colorBlue(i32ToStr(strToi32(l_operand) + strToi32(r_operand))))
+if strEq(op, "-"):
+    msg = strConcat(equation, colorBlue(i32ToStr(strToi32(l_operand) - strToi32(r_operand))))
+
+say msg
 ```
 
 Resources:
