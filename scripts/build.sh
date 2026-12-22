@@ -1,10 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
 # Compile the main binary
 nim c -d:danger -o:./bin/min ./src/min.nim
 
-# Install LLVM and deps
-if ! dpkg -s llvm-20-dev &>/dev/null; then
-    sudo apt install -y llvm-20-dev
-    sudo apt install -y libpolly-20-dev
+# Install LLVM and deps. Each package is checked on its own because a machine
+# can have llvm-20-dev (CI runners do) without libpolly-20-dev, which llvm-sys links against
+missing=()
+for package in llvm-20-dev libpolly-20-dev libzstd-dev zlib1g-dev; do
+    dpkg -s "$package" &>/dev/null || missing+=("$package")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    sudo apt-get update
+    sudo apt-get install -y "${missing[@]}"
 fi
 
 export LLVM_SYS_201_PREFIX=/usr/lib/llvm-20
