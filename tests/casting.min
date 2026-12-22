@@ -1,0 +1,15 @@
+use `rsstd.io`
+use `rsstd.string`
+use `rsstd.integerCasting`
+
+# argCount() is a 64 bit usize, i64Asi32 makes it comparable with a normal integer
+count = i64Asi32(argCount())
+say strConcat("count: ", i32ToStr(count))
+if count > 0:
+	say "has a program name"
+
+# Narrowing truncates and the sign decides how widening works
+say strConcat("300 as u8: ", i32ToStr(u8Asi32(i32Asu8(300))))
+say strConcat("-1 as u8: ", i32ToStr(u8Asi32(i32Asu8(0 - 1))))
+say strConcat("200 as i8: ", i32ToStr(i8Asi32(i32Asi8(200))))
+say strConcat("-5 as i64 as i32: ", i32ToStr(i64Asi32(i32Asi64(0 - 5))))

@@ -131,6 +131,8 @@ proc processChar*(c: char, backslashBefore: var bool, compositeStatus: var TokTy
     lexeme.add(c)
     backslashBefore = false
 
+const spacesPerIndent = 4
+
 proc splitBySpacing*(tokSeq: var seq[Tok]) =
   var newTokSeq: seq[Tok] = @[]
   var charPos = 0
@@ -141,7 +143,22 @@ proc splitBySpacing*(tokSeq: var seq[Tok]) =
     var backslashBefore = false
     var inComment = false
 
-    for c in tok.literal:
+    # Leading spaces are indentation, spacesPerIndent of them make one tab token.
+    # Lines that are only spaces are blank and carry no indentation.
+    var leading = 0
+    while leading < tok.literal.len and tok.literal[leading] == ' ':
+      inc leading
+    if leading > 0 and leading < tok.literal.len:
+      if leading mod spacesPerIndent != 0:
+        raise newException(ValueError, "Indent of " & $leading & " spaces is not a multiple of " &
+          $spacesPerIndent & " (line " & $(tok.ln + 1) & ")")
+      for i in 0 ..< leading div spacesPerIndent:
+        newTokSeq.add(Tok(literal: "\t", col: charPos + i * spacesPerIndent, ln: tok.ln, ty: TokTy.tokTab))
+
+    for i, c in tok.literal:
+      if i < leading:
+        inc charPos
+        continue
       processChar(c, backslashBefore, compositeStatus, lexeme, newTokSeq, tok.ln, charPos, inComment)
       inc charPos
 

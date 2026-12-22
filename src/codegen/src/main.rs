@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::{env, fs, process};
 
 use inkwell::builder::Builder;
+use inkwell::attributes::{Attribute, AttributeLoc};
 use inkwell::context::Context;
 use inkwell::module::Module;
 use inkwell::types::{BasicMetadataTypeEnum, BasicType, BasicTypeEnum};
@@ -182,6 +183,10 @@ impl<'ctx> Codegen<'ctx> {
     fn llvm_type(&self, ty: Ty) -> BasicTypeEnum<'ctx> {
         match ty {
             Ty::Str => self.ptr_type().into(),
+            Ty::I8 => self.context.i8_type().into(),
+            Ty::I16 => self.context.i16_type().into(),
+            Ty::U8 => self.context.i8_type().into(),
+            Ty::U16 => self.context.i16_type().into(),
             Ty::I32 => self.context.i32_type().into(),
             Ty::I64 => self.context.i64_type().into(),
             Ty::Bool => self.context.i8_type().into(), // Rust bool is a byte in the C abi
@@ -201,7 +206,7 @@ impl<'ctx> Codegen<'ctx> {
             let mismatch = || format!("Wrong argument type for '{}'", func.name);
             let val: BasicValueEnum<'ctx> = match (param, val) {
                 (Ty::Str, BasicValueEnum::PointerValue(_)) => val,
-                (Ty::I32 | Ty::I64 | Ty::Bool, BasicValueEnum::IntValue(int)) => {
+                (Ty::I8 | Ty::I16 | Ty::U8 | Ty::U16 | Ty::I32 | Ty::I64 | Ty::Bool, BasicValueEnum::IntValue(int)) => {
                     let target = self.llvm_type(*param).into_int_type();
                     // Booleans (i1) are zero extended, other integers keep their sign
                     let signed = int.get_type().get_bit_width() != 1;
@@ -224,7 +229,19 @@ impl<'ctx> Codegen<'ctx> {
             }
         };
 
+        // The C abi extends 8 and 16 bit arguments to 32 bits, and the callee relies on it
         let call = self.builder.build_call(function, &args, "").map_err(|e| e.to_string())?;
+        for (i, param) in func.params.iter().enumerate() {
+            let extension = match param {
+                Ty::I8 | Ty::I16 => "signext",
+                Ty::U8 | Ty::U16 | Ty::Bool => "zeroext",
+                _ => continue,
+            };
+            let kind = Attribute::get_named_enum_kind_id(extension);
+            let attribute = self.context.create_enum_attribute(kind, 0);
+            function.add_attribute(AttributeLoc::Param(i as u32), attribute);
+            call.add_attribute(AttributeLoc::Param(i as u32), attribute);
+        }
         if func.ret == Ty::Void {
             return Ok(None);
         }
@@ -362,7 +379,10 @@ impl<'ctx> Codegen<'ctx> {
                     Some(func) => self
                         .std_call(func, arguments)?
                         .ok_or(format!("Function '{}' does not produce a value", identifier)),
-                    None => Err(format!("Function '{}' does not produce a value", identifier)),
+                    None if matches!(identifier.as_str(), "say" | "echo" | "quit") => {
+                        Err(format!("Function '{}' does not produce a value", identifier))
+                    }
+                    None => Err(format!("Unknown function '{}', is its module imported with use?", identifier)),
                 }
             }
             _ => Err("Statement used as a value".to_string()),

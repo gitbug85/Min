@@ -1,0 +1,6 @@
+count: 1
+has a program name
+300 as u8: 44
+-1 as u8: 255
+200 as i8: -56
+-5 as i64 as i32: -5

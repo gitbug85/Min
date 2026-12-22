@@ -28,19 +28,3 @@ nim c --app:staticlib --noMain --mm:arc -d:danger -d:useMalloc --hints:off -o:./
 cp ./src/debug_printing/ok_or_error ./bin/ok_or_error
 cp ./src/debug_printing/print_ast_node ./bin/print_ast_node
 cp ./src/debug_printing/print_token_data ./bin/print_token_data
-
-MIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../bin" && pwd)"
-
-# Delete unnecessary files and directories
-rm -rf \
-    "$MIN_DIR/src" \
-    "$MIN_DIR/tests" \
-    "$MIN_DIR/.git" \
-    "$MIN_DIR/.github" \
-    "$MIN_DIR/bootstrap"
-
-rm -f \
-    "$MIN_DIR/PLAN.md" \
-    "$MIN_DIR/README.md" \
-    "$MIN_DIR/.gitignore" \
-    "$MIN_DIR/.gitattributes"

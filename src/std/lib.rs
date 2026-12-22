@@ -5,6 +5,7 @@
 #![allow(non_snake_case)]
 
 pub mod ansiColors;
+pub mod integerCasting;
 pub mod io;
 pub mod math;
 #[path = "rsPath.rs"]

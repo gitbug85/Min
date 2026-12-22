@@ -57,9 +57,29 @@ jobs:
 
       # Run build script
       - name: Run build script
-        run: bash ./src/scripts/build.sh
+        run: bash ./scripts/build.sh
 
-      # Collect extensionless files and .a files
+      # Delete files that should not be part of the release
+      - name: Delete unnecessary files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # .git is kept so gh can still find the repository, the archive step excludes it
+          rm -rf \
+            src \
+            tests \
+            .github \
+            bootstrap
+
+          rm -f \
+            PLAN.md \
+            README.md \
+            .gitignore \
+            .gitattributes
+
+      # The build script puts everything a release needs in bin/:
+      # min, codegen, the debug printers, std.a and nim_std.a
       - name: Prepare release
         shell: bash
         run: |
@@ -68,20 +88,14 @@ jobs:
           rm -rf release
           mkdir -p release
 
-          find . -maxdepth 1 -type f \
-            \( ! -name '*.*' -o -name '*.a' \) \
-            -exec cp {} release/ \;
+          find bin -maxdepth 1 -type f ! -name '.*' -exec cp {} release/ \;
 
           echo "Release contents:"
           find release -maxdepth 1 -type f -printf '%f\n' | sort
 
       - name: Create compressed Linux archive
         run: |
-          tar -czf "/tmp/bn-${GITHUB_REF_NAME}-linux.tar.gz" \
-            --exclude=".git" \
-            --exclude=".github" \
-            --exclude="*.zip" \
-            .
+          tar -czf "/tmp/bn-${GITHUB_REF_NAME}-linux.tar.gz" -C release .
 
       - name: Create GitHub Release
         env:

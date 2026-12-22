@@ -1,15 +1,33 @@
+# Nim
 nimcache/
 nimblecache/
 htmldocs/
-bin/min
-examples/greeting
-examples/ascii_art_expressions
-examples/calc
-src/__pycache__
+
+# Build output
 *.o
 *.a
 *target
+src/__pycache__
+src/codegen/Cargo.lock
+
+# Compiled binaries in bin/ (min, codegen, std.a, the debug printers...), keep the folder itself
+bin/*
+!bin/.gitkeep
+
+# Compiled debug printers, only the .min sources are kept
+src/debug_printing/*
+!src/debug_printing/*.min
+
+# Compiled programs from examples/ and tests/
+examples/greeting
+examples/ascii_art_expressions
+examples/calc
+tests/functions_built_in_or_not
 tests/arithmetic
 tests/greeting
 tests/classify
 tests/paths
+tests/casting
+
+# The compiler binary if it is ever built inside src/
+/src/min

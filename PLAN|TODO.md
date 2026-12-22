@@ -1,5 +1,7 @@
-# Quick
- - 
+# TODO
+ - X Make .gitingore files stuff just one at root
+ - rename rsPath to path
+ - remove the rsFunctionName sort of convention (codegen/std_lib.rs)
 
 # Broad
 
@@ -19,7 +21,7 @@ Unique things I want to implement:
 - Small operators
 - Left Operand Wins: Whatever operand type is on the left is the output of the operation
 
-# Ideas
+# Small Ideas
 echo "echo" # stdout (without newline)
 quit "quit" # stderr then end process (with newline)
 complain "complain" # stderr (with newline)
@@ -30,7 +32,10 @@ ask("ask") # stdin
 bail "message" # Returns error for result type
 return "" # Returns ok for result type
 
-# Specific
+$ converts to native string
+# converts to native integer
+
+# Specific Ideas
 Flexible Type: Type can change bits ie i32 -> i64
 
 |               | **Fixed Type** | **Flexible Type** |
@@ -38,8 +43,8 @@ Flexible Type: Type can change bits ie i32 -> i64
 | **Immutable** | `x = 5`        | `flex x = 5`      |
 | **Mutable**   | `mut x = 5`    | `mutflex x = 5`   |
 
-&prot: immutable & inflexable reference
-&ref: reference
+&: immutable & inflexable reference
+&mut: reference
 
 mut hello = "Yello"
 mut world = "world!"
