@@ -1,8 +1,3 @@
-# TODO
- - X Make .gitingore files stuff just one at root
- - rename rsPath to path
- - remove the rsFunctionName sort of convention (codegen/std_lib.rs)
-
 # Broad
 
 I find both Nim and Rust to have features I like but some downsides.

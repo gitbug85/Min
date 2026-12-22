@@ -8,6 +8,5 @@ pub mod ansiColors;
 pub mod integerCasting;
 pub mod io;
 pub mod math;
-#[path = "rsPath.rs"]
 pub mod path;
 pub mod string;

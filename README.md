@@ -1,4 +1,4 @@
-# Min
+# Minc
 
 Programming language which takes inspiration from features I like from both Rust and Nim.
 
@@ -41,3 +41,4 @@ Resources:
  - https://github.com/nim-lang/Nim/blob/devel/compiler/lexer.nim
  - https://createlang.rs/01_calculator/basic_llvm.html
  - https://godbolt.org
+ - https://textpaint.com/
