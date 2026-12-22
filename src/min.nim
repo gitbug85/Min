@@ -1,13 +1,15 @@
-import std/[parseopt, strformat, strutils, osproc, json, os]
+import std/[strutils, osproc, json, os]
 import tokenizer/tokenizer
 import ast/ast
 
-# Set by the -d option: min c -d ./path/to/file.min
-var debug = false
+type
+  CompileMode {.pure.} = enum
+    printProcMode, llMode, sizeMode, justCompile
 
-# Successful steps are only shown in debug mode, errors always are
+var mode = CompileMode.justCompile
+
 proc printDebugStep(step_name: string, ok: bool, specifics: string) =
-  if ok and not debug:
+  if ok and mode != CompileMode.printProcMode:
     return
   let arguments = " \"" & step_name & "\" " & $ok & " \"" & specifics & "\" "
   let selfPath = getAppFilename()
@@ -28,9 +30,10 @@ proc getArgs(command: var string, option: var string, path: var string) =
   command = paramStr(1)
   if count == 3:
     option = paramStr(2)
-    if option != "-d":
+    if option == "-d":
+      mode = CompileMode.printProcMode
+    else:
       printDebugStep(step_name, false, "Unknown option. \\\"" & option & "\\\"")
-    debug = true
   path = paramStr(count)
 
   printDebugStep(step_name, true, "Command: " & command & " Option: " & option & " Path: " & path)
@@ -122,12 +125,12 @@ proc main() =
   verifyPath(path)
 
   if command == "c": # Compile
-    let contents = readFile(path)
+    let contents = cstring(readFile(path))
     var toks: seq[Tok] = tokenize(contents)
-    if debug == true:
+    if mode == CompileMode.printProcMode:
       debugPrintOffTokens(toks)
     var ast: seq[Node] = genAst(toks)
-    if debug == true:
+    if mode == CompileMode.printProcMode:
       debugPrintAstNodes(ast)
 
     # The AST goes to the Rust codegen as json, which writes LLVM IR using inkwell
@@ -142,7 +145,7 @@ proc main() =
     removeFile(json_path)
     if cgExit != 0:
       printDebugStep(step_name, false, cgOutput.strip().replace("\"", "\\\""))
-    if debug == true:
+    if mode == CompileMode.printProcMode:
       printDebugStep(step_name, true, "Wrote " & ll_path)
 
     # The standard library (bin/std.a) is a Rust static library, so Rust's runtime needs these
@@ -154,7 +157,7 @@ proc main() =
     removeFile(ll_path)
     if clangExit != 0:
       printDebugStep("Compiling LLVM", false, clangOutput.strip().replace("\"", "\\\""))
-    if debug == true:
+    if mode == CompileMode.printProcMode:
       printDebugStep("Compiling LLVM", true, "Wrote " & exe_path)
   else:
     quit("Unknown command: " & command, 1)
