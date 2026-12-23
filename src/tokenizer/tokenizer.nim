@@ -4,7 +4,7 @@ type
   TokTy* = enum
     # Temporary
     tokNone,
-    
+
     # Values
     tokString, tokPath, tokRegex, tokIdent, tokInt, tokFlo,
 
@@ -43,7 +43,7 @@ type
     tokFor, tokIn, tokWhile, tokReturn, tokBreak, tokContinue,
 
     # Keywords
-    tokMut, tokCast, tokMutCast, tokUse, tokFn,
+    tokMut, tokCast, tokMutCast, tokUse, tokFn, tokPrc,
 
     # Parenthesis
     tokLParen, tokRParen,
@@ -315,6 +315,7 @@ proc labelKeywords*(tokSeq: var seq[Tok]) =
     of "mutcast": tok.ty = tokMutCast
     of "use": tok.ty = tokUse
     of "fn": tok.ty = tokFn
+    of "prc": tok.ty = tokPrc
     else: discard
 
 proc labelTypes*(tokSeq: var seq[Tok]) =

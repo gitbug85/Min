@@ -1,3 +1,3 @@
 
-fn square(a: i32): i32 =
+prc square(a: i32): i32 =
     return a * a
