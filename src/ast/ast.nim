@@ -38,6 +38,10 @@ type
     condition*: Node
     body*: seq[Node]
 
+  Parameter* = ref object of Node
+    identifier: string
+    type: string
+
   BinaryOperation* = ref object of Node
     operator*: TokTy
     lOperand*: Node
@@ -72,6 +76,9 @@ proc newFnCall*(identifier: string, arguments: seq[Node]): FnCall =
 
 proc newIf*(condition: Node, body: seq[Node]): If =
   If(name: "IF", condition: condition, body: body)
+
+proc newParameter*(identifier: string, type: string): Parameter =
+  Parameter(name: "PARAMETER", identifier: identifier, type: type)
 
 proc newBinaryOperation*(operator: TokTy, lOperand, rOperand: Node): BinaryOperation =
   BinaryOperation(name: "BINARY_OPERATION", operator: operator, lOperand: lOperand, rOperand: rOperand)
@@ -256,6 +263,30 @@ proc parseIf(self: Parser, indent: int): Node =
   let body = self.parseBlock(indent)
   return newIf(condition, body)
 
+proc parseParameter(self: Parser): Node =
+  # Return a parameter node here
+  # What information is needed in the llvm ir?
+  # Godbolt shows: type and name
+  # newParameter
+
+proc parseParameters(self: Parser, untilRParen: bool): seq[Node] =
+  # Parameters are separated by commas
+  if untilRParen:
+    if self.current().ty == TokTy.tokRParen:
+      return
+  elif self.atLineEnd():
+    return
+
+  result.add(self.parseParameter())
+  while not self.atEnd() and self.current().ty == TokTy.tokComma:
+    self.advance()
+    result.add(self.parseParameter())
+
+proc parseProcedure(self: Parser, indent: int): Node =
+  discard self.expect(TokTy.tokPrc)
+  let ident_tok =  self.expect(TokTy.tokIdent)
+  echo ident_tok.literal
+
 proc parseStatement(self: Parser, indent: int): Node =
   let cur = self.current()
 
@@ -279,6 +310,8 @@ proc parseStatement(self: Parser, indent: int): Node =
     result = newUse(self.expect(TokTy.tokPath).literal)
   of TokTy.tokIf:
     return self.parseIf(indent) # Consumes its own body
+  of TokTy.tokPrc:
+    return self.parseProcedure(indent) # Also consumes its own body
   else:
     fail(cur, "Unexpected token: " & $cur.ty)
 
