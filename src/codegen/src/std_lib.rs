@@ -24,7 +24,12 @@ pub struct StdFn {
 }
 
 const fn f(name: &'static str, symbol: &'static str, params: &'static [Ty], ret: Ty) -> StdFn {
-    StdFn { name, symbol, params, ret }
+    StdFn {
+        name,
+        symbol,
+        params,
+        ret,
+    }
 }
 
 use Ty::*;
@@ -42,6 +47,11 @@ const STRING: &[StdFn] = &[
     f("strFree", "rsStrFree", &[Str], Void),
     f("strConcat", "rsStrConcat", &[Str, Str], Str),
     f("i32ToStr", "rsi32ToStr", &[I32], Str),
+];
+
+const NIM_STRING: &[StdFn] = &[
+    f("lStrip", "lStrip", &[Str], Str),
+    f("rStrip", "rStrip", &[Str], Str),
 ];
 
 const MATH: &[StdFn] = &[
@@ -141,6 +151,7 @@ pub fn module(path: &str) -> Option<&'static [StdFn]> {
     match path {
         "rsstd.io" => Some(IO),
         "rsstd.string" => Some(STRING),
+        "nimstd.string" => Some(NIM_STRING),
         "rsstd.math" => Some(MATH),
         "rsstd.ansiColors" => Some(ANSI_COLORS),
         "rsstd.path" => Some(PATH),

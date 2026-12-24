@@ -1,7 +1,7 @@
 import std/strutils
 
-proc lstrip*(s: cstring): cstring =
+proc lStrip*(s: cstring): cstring =
   s.strip(trailing = false)
 
-proc rstrip*(s: cstring): cstring =
+proc rStrip*(s: cstring): cstring =
   s.strip(leading = false)
