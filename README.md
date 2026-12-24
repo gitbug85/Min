@@ -5,7 +5,7 @@ Programming language which takes inspiration from features I like from both Rust
 ### Install
 Download the latest release. Put the folder where you want it. Then run ```install.sh```\
 You now should be able to compile .min files with the command ```min c ./file.min```\
-If you want to print in debug mode use ```min c -d ./file.min```
+If you want to print in debug mode use ```min c --printproc ./file.min```
 
 ### Example
 ```
