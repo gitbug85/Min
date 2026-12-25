@@ -39,8 +39,8 @@ type
     body*: seq[Node]
 
   Parameter* = ref object of Node
-    identifier: string
-    type: string
+    identifier*: string
+    ty*: string
 
   BinaryOperation* = ref object of Node
     operator*: TokTy
@@ -77,8 +77,8 @@ proc newFnCall*(identifier: string, arguments: seq[Node]): FnCall =
 proc newIf*(condition: Node, body: seq[Node]): If =
   If(name: "IF", condition: condition, body: body)
 
-proc newParameter*(identifier: string, type: string): Parameter =
-  Parameter(name: "PARAMETER", identifier: identifier, type: type)
+proc newParameter*(identifier: string, ty: string): Parameter =
+  Parameter(name: "PARAMETER", identifier: identifier, ty: ty)
 
 proc newBinaryOperation*(operator: TokTy, lOperand, rOperand: Node): BinaryOperation =
   BinaryOperation(name: "BINARY_OPERATION", operator: operator, lOperand: lOperand, rOperand: rOperand)
@@ -263,29 +263,40 @@ proc parseIf(self: Parser, indent: int): Node =
   let body = self.parseBlock(indent)
   return newIf(condition, body)
 
+# The ": i32" after a name, returns the type's name ("i32")
+proc parseTypeHint(self: Parser): string =
+  discard self.expect(TokTy.tokColon)
+
+  let cur = self.current()
+  if self.atEnd() or cur.ty notin {TokTy.tokInt8Ty, TokTy.tokInt16Ty, TokTy.tokInt32Ty, TokTy.tokInt64Ty}:
+    fail(cur, "Expected a type, got '" & (if self.atEnd(): "end of file" else: $cur.ty) & "'")
+  self.advance()
+  return cur.literal
+
 proc parseParameter(self: Parser): Node =
-  # Return a parameter node here
-  # What information is needed in the llvm ir?
-  # Godbolt shows: type and name
-  # newParameter
+  let ident = self.expect(TokTy.tokIdent).literal
+  return newParameter(ident, self.parseTypeHint())
 
-proc parseParameters(self: Parser, untilRParen: bool): seq[Node] =
-  # Parameters are separated by commas
-  if untilRParen:
-    if self.current().ty == TokTy.tokRParen:
-      return
-  elif self.atLineEnd():
-    return
+proc parseParameters(self: Parser): seq[Node] =
+  discard self.expect(TokTy.tokLParen)
 
-  result.add(self.parseParameter())
-  while not self.atEnd() and self.current().ty == TokTy.tokComma:
-    self.advance()
+  while not self.atEnd() and self.current().ty != TokTy.tokRParen:
     result.add(self.parseParameter())
+
+    if self.current().ty != TokTy.tokComma:
+      break
+    self.advance()
+
+  discard self.expect(TokTy.tokRParen)
 
 proc parseProcedure(self: Parser, indent: int): Node =
   discard self.expect(TokTy.tokPrc)
   let ident_tok =  self.expect(TokTy.tokIdent)
-  echo ident_tok.literal
+  let params = self.parseParameters()
+  let return_ty = self.parseTypeHint()
+  discard self.expect(TokTy.tokAssign)
+  echo self.current().ty # Newline
+
 
 proc parseStatement(self: Parser, indent: int): Node =
   let cur = self.current()
