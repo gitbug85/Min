@@ -53,6 +53,24 @@ enum Node {
         #[serde(rename = "rOperand")]
         r_operand: Box<Node>,
     },
+    #[serde(rename = "PARAMETER")]
+    Parameter {
+        #[allow(dead_code)]
+        identifier: String,
+        #[allow(dead_code)]
+        ty: String,
+    },
+    #[serde(rename = "PROCEDURE")]
+    Procedure {
+        identifier: String,
+        #[allow(dead_code)]
+        parameters: Vec<Node>,
+        #[serde(rename = "returnTy")]
+        #[allow(dead_code)]
+        return_ty: String,
+        #[allow(dead_code)]
+        body: Vec<Node>,
+    },
     #[serde(rename = "USE")]
     Use { path: String },
     #[serde(rename = "UNARY_OPERATION")]
@@ -128,6 +146,9 @@ impl<'ctx> Codegen<'ctx> {
         match node {
             Node::Assignment { identifier, mutable, value, .. } => self.assignment(identifier, *mutable, value),
             Node::Use { path } => self.use_module(path),
+            Node::Procedure { identifier, .. } => {
+                Err(format!("Procedures are not supported by codegen yet ('{}')", identifier))
+            }
             Node::FnCall { identifier, arguments } => self.fn_call(identifier, arguments),
             Node::If { condition, body } => self.if_statement(condition, body),
             _ => Err("Expression is not a statement".to_string()),

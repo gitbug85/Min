@@ -42,6 +42,12 @@ type
     identifier*: string
     ty*: string
 
+  Procedure* = ref object of Node
+    identifier*: string
+    parameters*: seq[Node] # Parameter nodes
+    returnTy*: string
+    body*: seq[Node]
+
   BinaryOperation* = ref object of Node
     operator*: TokTy
     lOperand*: Node
@@ -79,6 +85,9 @@ proc newIf*(condition: Node, body: seq[Node]): If =
 
 proc newParameter*(identifier: string, ty: string): Parameter =
   Parameter(name: "PARAMETER", identifier: identifier, ty: ty)
+
+proc newProcedure*(identifier: string, parameters: seq[Node], returnTy: string, body: seq[Node]): Procedure =
+  Procedure(name: "PROCEDURE", identifier: identifier, parameters: parameters, returnTy: returnTy, body: body)
 
 proc newBinaryOperation*(operator: TokTy, lOperand, rOperand: Node): BinaryOperation =
   BinaryOperation(name: "BINARY_OPERATION", operator: operator, lOperand: lOperand, rOperand: rOperand)
@@ -295,8 +304,8 @@ proc parseProcedure(self: Parser, indent: int): Node =
   let params = self.parseParameters()
   let return_ty = self.parseTypeHint()
   discard self.expect(TokTy.tokAssign)
-  echo self.current().ty # Newline
-
+  let body: seq[Node] = self.parseBlock(indent)
+  return newProcedure(ident_tok.literal, params, return_ty, body)
 
 proc parseStatement(self: Parser, indent: int): Node =
   let cur = self.current()
@@ -379,6 +388,19 @@ proc toJson*(node: Node): JsonNode =
     let n = BinaryOperation(node)
     result = %*{"operator": $n.operator, "lOperand": toJson(n.lOperand),
                 "rOperand": toJson(n.rOperand)}
+  elif node of Parameter:
+    let n = Parameter(node)
+    result = %*{"identifier": n.identifier, "ty": n.ty}
+  elif node of Procedure:
+    let n = Procedure(node)
+    var parameters = newJArray()
+    for parameter in n.parameters:
+      parameters.add(toJson(parameter))
+    var body = newJArray()
+    for child in n.body:
+      body.add(toJson(child))
+    result = %*{"identifier": n.identifier, "parameters": parameters,
+                "returnTy": n.returnTy, "body": body}
   elif node of Use:
     result = %*{"path": Use(node).path}
   elif node of UnaryOperation:

@@ -1,3 +1,7 @@
 
 prc square(a: i32): i32 =
-    return a * a
+    a = a * a
+
+mut b = 5
+
+square(b)
