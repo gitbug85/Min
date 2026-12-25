@@ -5,6 +5,7 @@ type
   Parser* = ref object
     toks: seq[Tok]
     pos: int
+    procDepth: int # how many procedures the parser is inside of, return is only valid in one
 
   Node* = ref object of RootObj # ref object of RootObj to enable inheritance
     name*: string
@@ -36,6 +37,19 @@ type
 
   If* = ref object of Node
     condition*: Node
+    body*: seq[Node]
+
+  Parameter* = ref object of Node
+    identifier*: string
+    ty*: string
+
+  Return* = ref object of Node
+    value*: Node
+
+  Procedure* = ref object of Node
+    identifier*: string
+    parameters*: seq[Node] # Parameter nodes
+    returnTy*: string
     body*: seq[Node]
 
   BinaryOperation* = ref object of Node
@@ -72,6 +86,15 @@ proc newFnCall*(identifier: string, arguments: seq[Node]): FnCall =
 
 proc newIf*(condition: Node, body: seq[Node]): If =
   If(name: "IF", condition: condition, body: body)
+
+proc newParameter*(identifier: string, ty: string): Parameter =
+  Parameter(name: "PARAMETER", identifier: identifier, ty: ty)
+
+proc newReturn*(value: Node): Return =
+  Return(name: "RETURN", value: value)
+
+proc newProcedure*(identifier: string, parameters: seq[Node], returnTy: string, body: seq[Node]): Procedure =
+  Procedure(name: "PROCEDURE", identifier: identifier, parameters: parameters, returnTy: returnTy, body: body)
 
 proc newBinaryOperation*(operator: TokTy, lOperand, rOperand: Node): BinaryOperation =
   BinaryOperation(name: "BINARY_OPERATION", operator: operator, lOperand: lOperand, rOperand: rOperand)
@@ -256,6 +279,48 @@ proc parseIf(self: Parser, indent: int): Node =
   let body = self.parseBlock(indent)
   return newIf(condition, body)
 
+# The ": i32" after a name, returns the type's name ("i32")
+proc parseTypeHint(self: Parser): string =
+  discard self.expect(TokTy.tokColon)
+
+  let cur = self.current()
+  if self.atEnd() or cur.ty notin {TokTy.tokInt8Ty, TokTy.tokInt16Ty, TokTy.tokInt32Ty, TokTy.tokInt64Ty}:
+    fail(cur, "Expected a type, got '" & (if self.atEnd(): "end of file" else: $cur.ty) & "'")
+  self.advance()
+  return cur.literal
+
+proc parseParameter(self: Parser): Node =
+  let ident = self.expect(TokTy.tokIdent).literal
+  return newParameter(ident, self.parseTypeHint())
+
+proc parseParameters(self: Parser): seq[Node] =
+  discard self.expect(TokTy.tokLParen)
+
+  while not self.atEnd() and self.current().ty != TokTy.tokRParen:
+    result.add(self.parseParameter())
+
+    if self.current().ty != TokTy.tokComma:
+      break
+    self.advance()
+
+  discard self.expect(TokTy.tokRParen)
+
+proc parseProcedure(self: Parser, indent: int): Node =
+  discard self.expect(TokTy.tokPrc)
+  let ident_tok =  self.expect(TokTy.tokIdent)
+  let params = self.parseParameters()
+  let return_ty = self.parseTypeHint()
+  discard self.expect(TokTy.tokAssign)
+  inc self.procDepth
+  let body: seq[Node] = self.parseBlock(indent)
+  dec self.procDepth
+
+  # A procedure has to end with a return, which stays in its body like any other statement
+  if body.len == 0 or not (body[^1] of Return):
+    fail(ident_tok, "Procedure '" & ident_tok.literal & "' must end with a return statement")
+
+  return newProcedure(ident_tok.literal, params, return_ty, body)
+
 proc parseStatement(self: Parser, indent: int): Node =
   let cur = self.current()
 
@@ -274,11 +339,18 @@ proc parseStatement(self: Parser, indent: int): Node =
       result = self.parseAssignment(false, false)
     else:
       result = self.parseFnCall()
+  of TokTy.tokReturn:
+    if self.procDepth == 0:
+      fail(cur, "return can only be used inside a procedure")
+    self.advance()
+    result = newReturn(self.parseExpression())
   of TokTy.tokUse:
     self.advance()
     result = newUse(self.expect(TokTy.tokPath).literal)
   of TokTy.tokIf:
     return self.parseIf(indent) # Consumes its own body
+  of TokTy.tokPrc:
+    return self.parseProcedure(indent) # Also consumes its own body
   else:
     fail(cur, "Unexpected token: " & $cur.ty)
 
@@ -335,6 +407,21 @@ proc toJson*(node: Node): JsonNode =
     let n = BinaryOperation(node)
     result = %*{"operator": $n.operator, "lOperand": toJson(n.lOperand),
                 "rOperand": toJson(n.rOperand)}
+  elif node of Parameter:
+    let n = Parameter(node)
+    result = %*{"identifier": n.identifier, "ty": n.ty}
+  elif node of Procedure:
+    let n = Procedure(node)
+    var parameters = newJArray()
+    for parameter in n.parameters:
+      parameters.add(toJson(parameter))
+    var body = newJArray()
+    for child in n.body:
+      body.add(toJson(child))
+    result = %*{"identifier": n.identifier, "parameters": parameters,
+                "returnTy": n.returnTy, "body": body}
+  elif node of Return:
+    result = %*{"value": toJson(Return(node).value)}
   elif node of Use:
     result = %*{"path": Use(node).path}
   elif node of UnaryOperation:

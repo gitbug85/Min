@@ -2,8 +2,14 @@ import std/[strutils, re]
 
 type
   TokTy* = enum
-    # Type
-    tokNone, tokString, tokPath, tokRegex, tokIdent, tokInt, tokFlo,
+    # Temporary
+    tokNone,
+
+    # Values
+    tokString, tokPath, tokRegex, tokIdent, tokInt, tokFlo,
+
+    # Types
+    tokInt8Ty, tokInt16Ty, tokInt32Ty, tokInt64Ty,
 
     # Arithmetic
     tokAdd, tokSub, tokMul, tokDiv, tokMod, tokPow,
@@ -37,7 +43,7 @@ type
     tokFor, tokIn, tokWhile, tokReturn, tokBreak, tokContinue,
 
     # Keywords
-    tokMut, tokCast, tokMutCast, tokUse,
+    tokMut, tokCast, tokMutCast, tokUse, tokFn, tokPrc,
 
     # Parenthesis
     tokLParen, tokRParen,
@@ -308,6 +314,19 @@ proc labelKeywords*(tokSeq: var seq[Tok]) =
     of "cast": tok.ty = tokCast
     of "mutcast": tok.ty = tokMutCast
     of "use": tok.ty = tokUse
+    of "fn": tok.ty = tokFn
+    of "prc": tok.ty = tokPrc
+    else: discard
+
+proc labelTypes*(tokSeq: var seq[Tok]) =
+  for tok in tokSeq.mitems:
+    if tok.isLiteral:
+      continue
+    case tok.literal
+    of "i8": tok.ty = tokInt8Ty
+    of "i16": tok.ty = tokInt16Ty
+    of "i32": tok.ty = tokInt32Ty
+    of "i64": tok.ty = tokInt64Ty
     else: discard
 
 proc tokenize*(content: cstring): seq[Tok] =
@@ -318,6 +337,7 @@ proc tokenize*(content: cstring): seq[Tok] =
   labelOps(tokSeq)
   labelStatements(tokSeq)
   labelKeywords(tokSeq)
+  labelTypes(tokSeq)
   for tok in tokSeq.mitems:
     case tok.literal
     of "(": tok.ty = tokLParen

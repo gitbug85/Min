@@ -75,6 +75,10 @@ proc printAstNode(indent: string, label: string, details: string) =
 proc debugPrintAst(node: Node, depth: int = 0) =
   let indent = "\t".repeat(depth)
 
+  if node.isNil:
+    printAstNode(indent, "NIL", "the parser returned no node here")
+    return
+
   if node of Assignment:
     let n = Assignment(node)
     printAstNode(indent, node.name, "identifier: " & n.identifier &
@@ -107,6 +111,19 @@ proc debugPrintAst(node: Node, depth: int = 0) =
     printAstNode(indent, node.name, "operator: " & $n.operator)
     debugPrintAst(n.lOperand, depth + 1)
     debugPrintAst(n.rOperand, depth + 1)
+  elif node of Parameter:
+    let n = Parameter(node)
+    printAstNode(indent, node.name, "identifier: " & n.identifier & ", type: " & n.ty)
+  elif node of Procedure:
+    let n = Procedure(node)
+    printAstNode(indent, node.name, "identifier: " & n.identifier & ", returns: " & n.returnTy)
+    for parameter in n.parameters:
+      debugPrintAst(parameter, depth + 1)
+    for child in n.body:
+      debugPrintAst(child, depth + 1)
+  elif node of Return:
+    printAstNode(indent, node.name, "")
+    debugPrintAst(Return(node).value, depth + 1)
   elif node of Use:
     printAstNode(indent, node.name, "path: " & Use(node).path)
   elif node of UnaryOperation:

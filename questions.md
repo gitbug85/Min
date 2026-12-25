@@ -1,2 +1,2 @@
- - Result type? Option type? Expect type? look at benefits
- - What is the difference between an array, sequence, and vector
+ - Result type? Option type? Expected type? look at benefits -> Use one "Option" type and either compile using standard library options or not. Flag would be (--stdliboptions)
+ - What is the difference between an array, sequence, and vector -> Use sequence for mutable and array for immutable
