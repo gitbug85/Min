@@ -54,23 +54,17 @@ enum Node {
         r_operand: Box<Node>,
     },
     #[serde(rename = "PARAMETER")]
-    Parameter {
-        #[allow(dead_code)]
-        identifier: String,
-        #[allow(dead_code)]
-        ty: String,
-    },
+    Parameter { identifier: String, ty: String },
     #[serde(rename = "PROCEDURE")]
     Procedure {
         identifier: String,
-        #[allow(dead_code)]
         parameters: Vec<Node>,
         #[serde(rename = "returnTy")]
-        #[allow(dead_code)]
         return_ty: String,
-        #[allow(dead_code)]
         body: Vec<Node>,
     },
+    #[serde(rename = "RETURN")]
+    Return { value: Box<Node> },
     #[serde(rename = "USE")]
     Use { path: String },
     #[serde(rename = "UNARY_OPERATION")]
@@ -85,6 +79,14 @@ struct Var<'ctx> {
     mutable: bool,
 }
 
+// A procedure written in min: its llvm function and the types it takes and returns
+#[derive(Clone)]
+struct Proc<'ctx> {
+    function: FunctionValue<'ctx>,
+    params: Vec<BasicTypeEnum<'ctx>>,
+    ret: BasicTypeEnum<'ctx>,
+}
+
 struct Codegen<'ctx> {
     context: &'ctx Context,
     module: Module<'ctx>,
@@ -92,6 +94,8 @@ struct Codegen<'ctx> {
     function: FunctionValue<'ctx>,
     vars: HashMap<String, Var<'ctx>>,
     imported: HashMap<&'static str, StdFn>, // functions brought in by use
+    procs: HashMap<String, Proc<'ctx>>,
+    return_ty: Option<BasicTypeEnum<'ctx>>, // Some while the body of a procedure is generated
     blocks: usize,
 }
 
@@ -106,7 +110,7 @@ impl<'ctx> Codegen<'ctx> {
         let entry = context.append_basic_block(function, "entry");
         builder.position_at_end(entry);
 
-        Codegen { context, module, builder, function, vars: HashMap::new(), imported: HashMap::new(), blocks: 0 }
+        Codegen { context, module, builder, function, vars: HashMap::new(), imported: HashMap::new(), procs: HashMap::new(), return_ty: None, blocks: 0 }
     }
 
     fn ptr_type(&self) -> inkwell::types::PointerType<'ctx> {
@@ -146,9 +150,10 @@ impl<'ctx> Codegen<'ctx> {
         match node {
             Node::Assignment { identifier, mutable, value, .. } => self.assignment(identifier, *mutable, value),
             Node::Use { path } => self.use_module(path),
-            Node::Procedure { identifier, .. } => {
-                Err(format!("Procedures are not supported by codegen yet ('{}')", identifier))
+            Node::Procedure { identifier, parameters, return_ty, body } => {
+                self.procedure(identifier, parameters, return_ty, body)
             }
+            Node::Return { value } => self.return_statement(value),
             Node::FnCall { identifier, arguments } => self.fn_call(identifier, arguments),
             Node::If { condition, body } => self.if_statement(condition, body),
             _ => Err("Expression is not a statement".to_string()),
@@ -173,6 +178,129 @@ impl<'ctx> Codegen<'ctx> {
         self.builder.build_store(ptr, val).map_err(|e| e.to_string())?;
         self.vars.insert(identifier.to_string(), Var { ptr, ty: val.get_type(), mutable });
         Ok(())
+    }
+
+    fn int_type(&self, name: &str) -> Res<BasicTypeEnum<'ctx>> {
+        match name {
+            "i8" => Ok(self.context.i8_type().into()),
+            "i16" => Ok(self.context.i16_type().into()),
+            "i32" => Ok(self.context.i32_type().into()),
+            "i64" => Ok(self.context.i64_type().into()),
+            _ => Err(format!("Unknown type '{}'", name)),
+        }
+    }
+
+    // Adds the llvm function for a procedure so it can be called before (or from inside) its body
+    fn declare_procedure(&mut self, identifier: &str, parameters: &[Node], return_ty: &str) -> Res<()> {
+        if self.procs.contains_key(identifier) || self.module.get_function(identifier).is_some() {
+            return Err(format!("'{}' is already defined", identifier));
+        }
+
+        let mut params = vec![];
+        for parameter in parameters {
+            match parameter {
+                Node::Parameter { ty, .. } => params.push(self.int_type(ty)?),
+                _ => return Err("Expected a parameter".to_string()),
+            }
+        }
+        let ret = self.int_type(return_ty)?;
+
+        let param_types: Vec<BasicMetadataTypeEnum<'ctx>> = params.iter().map(|p| (*p).into()).collect();
+        let function = self.module.add_function(identifier, ret.fn_type(&param_types, false), None);
+        self.procs.insert(identifier.to_string(), Proc { function, params, ret });
+        Ok(())
+    }
+
+    // Procedures are collected first so they can be used before they are written
+    fn declare_procedures(&mut self, nodes: &[Node]) -> Res<()> {
+        for node in nodes {
+            if let Node::Procedure { identifier, parameters, return_ty, .. } = node {
+                self.declare_procedure(identifier, parameters, return_ty)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn procedure(&mut self, identifier: &str, parameters: &[Node], return_ty: &str, body: &[Node]) -> Res<()> {
+        if self.return_ty.is_some() {
+            return Err(format!("Procedure '{}' must be defined at the top level", identifier));
+        }
+        if !self.procs.contains_key(identifier) {
+            self.declare_procedure(identifier, parameters, return_ty)?;
+        }
+        let proc = self.procs[identifier].clone();
+
+        // The procedure gets its own function and variables, main's are put back afterwards
+        let saved_block = self.builder.get_insert_block();
+        let saved_function = self.function;
+        let saved_vars = std::mem::take(&mut self.vars);
+
+        self.function = proc.function;
+        let entry = self.context.append_basic_block(proc.function, "entry");
+        self.builder.position_at_end(entry);
+        self.return_ty = Some(proc.ret);
+
+        // Parameters are immutable variables holding the arguments
+        for (i, parameter) in parameters.iter().enumerate() {
+            if let Node::Parameter { identifier: name, .. } = parameter {
+                let ty = proc.params[i];
+                let value = proc.function.get_nth_param(i as u32).ok_or("Missing parameter")?;
+                let ptr = self.builder.build_alloca(ty, name).map_err(|e| e.to_string())?;
+                self.builder.build_store(ptr, value).map_err(|e| e.to_string())?;
+                self.vars.insert(name.clone(), Var { ptr, ty, mutable: false });
+            }
+        }
+
+        self.statements(body)?;
+
+        // The parser makes the last statement a return, so only the dead block it leaves is open
+        self.builder.build_unreachable().map_err(|e| e.to_string())?;
+
+        self.return_ty = None;
+        self.vars = saved_vars;
+        self.function = saved_function;
+        if let Some(block) = saved_block {
+            self.builder.position_at_end(block);
+        }
+        Ok(())
+    }
+
+    fn return_statement(&mut self, value: &Node) -> Res<()> {
+        let ret = self.return_ty.ok_or("return can only be used inside a procedure")?;
+        let val = self.expression(value)?;
+        if val.get_type() != ret {
+            return Err(format!(
+                "Returned value is {}, the procedure returns {}",
+                val.get_type().print_to_string().to_string_lossy(),
+                ret.print_to_string().to_string_lossy()
+            ));
+        }
+        self.builder.build_return(Some(&val)).map_err(|e| e.to_string())?;
+
+        // Anything after a return (like the end of an if) goes into a fresh dead block
+        let after = self.new_block("after_return");
+        self.builder.position_at_end(after);
+        Ok(())
+    }
+
+    fn call_procedure(&mut self, name: &str, arguments: &[Node]) -> Res<BasicValueEnum<'ctx>> {
+        let proc = self.procs[name].clone();
+        if arguments.len() != proc.params.len() {
+            return Err(format!("'{}' takes {} argument(s), got {}", name, proc.params.len(), arguments.len()));
+        }
+
+        let mut args: Vec<BasicMetadataValueEnum<'ctx>> = vec![];
+        for (i, argument) in arguments.iter().enumerate() {
+            let val = self.expression(argument)?;
+            if val.get_type() != proc.params[i] {
+                return Err(format!("Argument {} of '{}' should be {}, got {}", i + 1, name,
+                    proc.params[i].print_to_string().to_string_lossy(), val.get_type().print_to_string().to_string_lossy()));
+            }
+            args.push(val.into());
+        }
+
+        let call = self.builder.build_call(proc.function, &args, "").map_err(|e| e.to_string())?;
+        call.try_as_basic_value().basic().ok_or("Procedure returned no value".to_string())
     }
 
     fn if_statement(&mut self, condition: &Node, body: &[Node]) -> Res<()> {
@@ -281,6 +409,12 @@ impl<'ctx> Codegen<'ctx> {
 
     // say, echo and quit are built in; they print their arguments back to back
     fn fn_call(&mut self, name: &str, arguments: &[Node]) -> Res<()> {
+        // Procedures written in min come first, the result of a call used as a statement is dropped
+        if self.procs.contains_key(name) {
+            self.call_procedure(name, arguments)?;
+            return Ok(());
+        }
+
         // Imported functions win over the built in ones
         if let Some(func) = self.imported.get(name).copied() {
             self.std_call(func, arguments)?;
@@ -394,6 +528,9 @@ impl<'ctx> Codegen<'ctx> {
                 let r = self.expression(r_operand)?;
                 self.binary(operator, l, r)
             }
+            Node::FnCall { identifier, arguments } if self.procs.contains_key(identifier.as_str()) => {
+                self.call_procedure(identifier, arguments)
+            }
             Node::FnCall { identifier, arguments } => {
                 let func = self.imported.get(identifier.as_str()).copied();
                 match func {
@@ -491,6 +628,7 @@ fn compile(json_path: &str, ir_path: &str) -> Res<()> {
 
     let context = Context::create();
     let mut cg = Codegen::new(&context, "min");
+    cg.declare_procedures(&ast)?;
     cg.statements(&ast)?;
     let module = cg.finish()?;
 

@@ -31,3 +31,4 @@ tests/casting
 
 # The compiler binary if it is ever built inside src/
 /src/min
+tests/procedures

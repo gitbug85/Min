@@ -1,7 +1,0 @@
-
-prc square(a: i32): i32 =
-    a = a * a
-
-mut b = 5
-
-square(b)

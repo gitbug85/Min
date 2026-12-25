@@ -5,6 +5,7 @@ type
   Parser* = ref object
     toks: seq[Tok]
     pos: int
+    procDepth: int # how many procedures the parser is inside of, return is only valid in one
 
   Node* = ref object of RootObj # ref object of RootObj to enable inheritance
     name*: string
@@ -41,6 +42,9 @@ type
   Parameter* = ref object of Node
     identifier*: string
     ty*: string
+
+  Return* = ref object of Node
+    value*: Node
 
   Procedure* = ref object of Node
     identifier*: string
@@ -85,6 +89,9 @@ proc newIf*(condition: Node, body: seq[Node]): If =
 
 proc newParameter*(identifier: string, ty: string): Parameter =
   Parameter(name: "PARAMETER", identifier: identifier, ty: ty)
+
+proc newReturn*(value: Node): Return =
+  Return(name: "RETURN", value: value)
 
 proc newProcedure*(identifier: string, parameters: seq[Node], returnTy: string, body: seq[Node]): Procedure =
   Procedure(name: "PROCEDURE", identifier: identifier, parameters: parameters, returnTy: returnTy, body: body)
@@ -304,7 +311,14 @@ proc parseProcedure(self: Parser, indent: int): Node =
   let params = self.parseParameters()
   let return_ty = self.parseTypeHint()
   discard self.expect(TokTy.tokAssign)
+  inc self.procDepth
   let body: seq[Node] = self.parseBlock(indent)
+  dec self.procDepth
+
+  # A procedure has to end with a return, which stays in its body like any other statement
+  if body.len == 0 or not (body[^1] of Return):
+    fail(ident_tok, "Procedure '" & ident_tok.literal & "' must end with a return statement")
+
   return newProcedure(ident_tok.literal, params, return_ty, body)
 
 proc parseStatement(self: Parser, indent: int): Node =
@@ -325,6 +339,11 @@ proc parseStatement(self: Parser, indent: int): Node =
       result = self.parseAssignment(false, false)
     else:
       result = self.parseFnCall()
+  of TokTy.tokReturn:
+    if self.procDepth == 0:
+      fail(cur, "return can only be used inside a procedure")
+    self.advance()
+    result = newReturn(self.parseExpression())
   of TokTy.tokUse:
     self.advance()
     result = newUse(self.expect(TokTy.tokPath).literal)
@@ -401,6 +420,8 @@ proc toJson*(node: Node): JsonNode =
       body.add(toJson(child))
     result = %*{"identifier": n.identifier, "parameters": parameters,
                 "returnTy": n.returnTy, "body": body}
+  elif node of Return:
+    result = %*{"value": toJson(Return(node).value)}
   elif node of Use:
     result = %*{"path": Use(node).path}
   elif node of UnaryOperation:

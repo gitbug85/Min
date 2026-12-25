@@ -1,0 +1,32 @@
+use `rsstd.io`
+use `rsstd.string`
+
+# Procedures end with a return, which can also appear inside an if
+prc square(a: i32): i32 =
+	return a * a
+
+prc add(a: i32, b: i32,): i32 =
+	return a + b
+
+prc max(a: i32, b: i32): i32 =
+	if a > b:
+		return a
+	return b
+
+# Used before it is defined, and it calls itself
+prc call_factorial(n: i32): i32 =
+	return factorial(n)
+
+prc factorial(n: i32): i32 =
+	if n < 2:
+		return 1
+	return n * factorial(n - 1)
+
+mut b = 5
+say strConcat("square(5) = ", i32ToStr(square(b)))
+say strConcat("add(2, 3) = ", i32ToStr(add(2, 3)))
+say strConcat("max(4, 9) = ", i32ToStr(max(4, 9)))
+say strConcat("max(9, 4) = ", i32ToStr(max(9, 4)))
+say strConcat("5! = ", i32ToStr(call_factorial(5)))
+say strConcat("nested = ", i32ToStr(add(square(3), square(4))))
+square(b)

@@ -121,6 +121,9 @@ proc debugPrintAst(node: Node, depth: int = 0) =
       debugPrintAst(parameter, depth + 1)
     for child in n.body:
       debugPrintAst(child, depth + 1)
+  elif node of Return:
+    printAstNode(indent, node.name, "")
+    debugPrintAst(Return(node).value, depth + 1)
   elif node of Use:
     printAstNode(indent, node.name, "path: " & Use(node).path)
   elif node of UnaryOperation:
