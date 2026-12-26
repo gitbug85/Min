@@ -1,4 +1,4 @@
-# Minc
+# Min
 
 Programming language which takes inspiration from features I like from both Rust and Nim.
 
